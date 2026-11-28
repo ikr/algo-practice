@@ -24,7 +24,7 @@ fn main() {
     let mut covered: Vec<bool> = vec![false; n];
 
     for p in on_indices {
-        if !covered[p.saturating_sub(k)] {
+        if p < k || !covered[p - k] {
             result += 1;
         }
 
