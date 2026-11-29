@@ -3,6 +3,15 @@ use std::io::{BufWriter, Write, stdout};
 
 const INF: u64 = 1_000_000_000_000_000;
 
+fn prefix_min(xs: &[u64]) -> Vec<u64> {
+    xs.iter()
+        .scan(u64::MAX, |state, &x| {
+            *state = (*state).min(x);
+            Some(*state)
+        })
+        .collect()
+}
+
 fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> u64 {
     let n = lps.len();
 
@@ -20,7 +29,7 @@ fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> u64 {
     // DP state S(i, j) -- stamina to attain level i, having the very last monster defeated
     // at index j
 
-    let mut state: Vec<u64> = vec![];
+    let mut state: Vec<u64> = vec![INF; n];
 
     for &j in &indices_by_level[0] {
         state[j] = lps[j].1;
@@ -29,10 +38,13 @@ fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> u64 {
     for j in 1..n {
         let mut new_state = vec![INF; n];
         let p = indices_by_level[j].partition_point(|&k| k < j);
+        let lo = prefix_min(&state);
 
         if p < n {
             for k in p..indices_by_level[j].len() {
-                todo!();
+                if k != 0 && lo[k - 1] < INF {
+                    new_state[k] = lo[k - 1] + lps[k].1;
+                }
             }
         }
 
