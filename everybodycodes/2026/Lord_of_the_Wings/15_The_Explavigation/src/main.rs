@@ -186,7 +186,7 @@ impl Optimizer {
             .unwrap_or(&INF)
     }
 
-    fn min_time_to_collect_enough_deposits(&self) -> u16 {
+    fn min_time_to_collect_deposits(&self) -> u16 {
         let n = self.vs.len();
 
         // DP state S(i, j, k) is the minimal time to collect i deposits ending up
@@ -199,7 +199,7 @@ impl Optimizer {
             }
         }
 
-        for _ in 2..=NUM_TARGET_DEPOSITS {
+        for _i in 2..=NUM_TARGET_DEPOSITS {
             let mut new_state: Vec<Vec<u16>> = vec![vec![INF; 4]; n];
 
             for j in 0..n - 1 {
@@ -282,5 +282,5 @@ fn main() {
         immediate_distances,
     };
 
-    println!("{}", opt.min_time_to_collect_enough_deposits());
+    println!("{}", opt.min_time_to_collect_deposits());
 }
