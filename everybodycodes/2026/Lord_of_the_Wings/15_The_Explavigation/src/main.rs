@@ -191,18 +191,22 @@ impl Optimizer {
 
         // DP state S(i, j, k) is the minimal time to collect i deposits ending up
         // at the coordinate vs[j] facing in the direction k.
-        let mut dp: Vec<Vec<Vec<u16>>> = vec![vec![vec![INF; 4]; n]; NUM_TARGET_DEPOSITS + 16];
+        let mut state: Vec<Vec<u16>> = vec![vec![INF; 4]; n];
 
         for (j, &v) in self.vs.iter().enumerate() {
             for (k, d) in Dir::all().into_iter().enumerate() {
-                dp[1][j][k] = self.distance(self.source, (v, d));
+                state[j][k] = self.distance(self.source, (v, d));
             }
         }
 
-        for i in 1..dp.len() - 1 {
+        let mut result = INF;
+
+        for i in 2..NUM_TARGET_DEPOSITS + 17 {
+            let mut new_state: Vec<Vec<u16>> = vec![vec![INF; 4]; n];
+
             for j in 0..n - 1 {
                 for k in 0..4 {
-                    if dp[i][j][k] < INF {
+                    if state[j][k] < INF {
                         for jj in 0..n - 1 {
                             for kk in 0..4 {
                                 if !(j == jj && k == kk)
@@ -212,7 +216,7 @@ impl Optimizer {
                                     )
                                     && w < INF
                                 {
-                                    dp[i + 1][jj][kk] = dp[i + 1][jj][kk].min(dp[i][j][k] + w);
+                                    new_state[jj][kk] = new_state[jj][kk].min(state[j][k] + w);
                                 }
                             }
                         }
@@ -220,25 +224,26 @@ impl Optimizer {
                 }
             }
 
-            if i + 1 >= NUM_TARGET_DEPOSITS {
+            if i >= NUM_TARGET_DEPOSITS {
                 for j in 0..n - 1 {
                     for k in 0..4 {
                         let w =
                             self.distance((self.vs[j], Dir::from_id(k)), (self.vs[n - 1], Dir::E));
 
                         if w < INF {
-                            dp[i + 1][n - 1][Dir::E.id()] =
-                                dp[i + 1][n - 1][Dir::E.id()].min(dp[i + 1][j][k] + w);
+                            new_state[n - 1][Dir::E.id()] =
+                                new_state[n - 1][Dir::E.id()].min(new_state[j][k] + w);
                         }
                     }
                 }
+
+                result = result.min(new_state[n - 1][Dir::E.id()])
             }
+
+            state = new_state;
         }
 
-        (NUM_TARGET_DEPOSITS..dp.len())
-            .map(|i| dp[i][n - 1][Dir::E.id()])
-            .min()
-            .unwrap()
+        result
     }
 }
 
