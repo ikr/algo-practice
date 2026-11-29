@@ -199,9 +199,7 @@ impl Optimizer {
             }
         }
 
-        let mut result = INF;
-
-        for i in 2..NUM_TARGET_DEPOSITS + 17 {
+        for _ in 2..=NUM_TARGET_DEPOSITS {
             let mut new_state: Vec<Vec<u16>> = vec![vec![INF; 4]; n];
 
             for j in 0..n - 1 {
@@ -224,26 +222,20 @@ impl Optimizer {
                 }
             }
 
-            if i >= NUM_TARGET_DEPOSITS {
-                for j in 0..n - 1 {
-                    for k in 0..4 {
-                        let w =
-                            self.distance((self.vs[j], Dir::from_id(k)), (self.vs[n - 1], Dir::E));
-
-                        if w < INF {
-                            new_state[n - 1][Dir::E.id()] =
-                                new_state[n - 1][Dir::E.id()].min(new_state[j][k] + w);
-                        }
-                    }
-                }
-
-                result = result.min(new_state[n - 1][Dir::E.id()])
-            }
-
             state = new_state;
         }
 
-        result
+        for j in 0..n - 1 {
+            for k in 0..4 {
+                let w = self.distance((self.vs[j], Dir::from_id(k)), (self.vs[n - 1], Dir::E));
+
+                if w < INF {
+                    state[n - 1][Dir::E.id()] = state[n - 1][Dir::E.id()].min(state[j][k] + w);
+                }
+            }
+        }
+
+        state[n - 1][Dir::E.id()]
     }
 }
 
