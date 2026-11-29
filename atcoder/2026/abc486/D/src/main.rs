@@ -13,38 +13,41 @@ fn prefix_min(xs: &[u64]) -> Vec<u64> {
 }
 
 fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> u64 {
-    let n = lps.len();
+    let (top_level, _) = *lps.last().unwrap();
 
-    let indices_by_level: Vec<Vec<usize>> =
-        lps.iter()
-            .enumerate()
-            .fold(vec![vec![]; n], |mut agg, (i, &(l, _))| {
-                if l < n {
-                    agg[l].push(i);
-                }
+    if top_level >= lps.len() {
+        return INF;
+    }
 
-                agg
-            });
+    let indices_by_level: Vec<Vec<usize>> = lps
+        .iter()
+        .enumerate()
+        .filter(|(_, (l, _))| *l <= top_level)
+        .fold(vec![vec![]; top_level + 1], |mut agg, (i, &(l, _))| {
+            if l <= top_level {
+                agg[l].push(i);
+            }
+
+            agg
+        });
 
     // DP state S(i, j) -- stamina to attain level i, having the very last monster defeated
     // at index j
 
-    let mut state: Vec<u64> = vec![INF; n];
+    let mut state: Vec<u64> = vec![INF; lps.len()];
 
     for &j in &indices_by_level[0] {
         state[j] = lps[j].1;
     }
 
-    for j in 1..n {
-        let mut new_state = vec![INF; n];
-        let p = indices_by_level[j].partition_point(|&k| k < j);
+    #[allow(clippy::needless_range_loop)]
+    for j in 1..=top_level {
+        let mut new_state = vec![INF; lps.len()];
         let lo = prefix_min(&state);
 
-        if p < n {
-            for k in p..indices_by_level[j].len() {
-                if k != 0 && lo[k - 1] < INF {
-                    new_state[k] = lo[k - 1] + lps[k].1;
-                }
+        for &k in &indices_by_level[j] {
+            if k != 0 && lo[k - 1] < INF {
+                new_state[k] = lo[k - 1] + lps[k].1;
             }
         }
 
