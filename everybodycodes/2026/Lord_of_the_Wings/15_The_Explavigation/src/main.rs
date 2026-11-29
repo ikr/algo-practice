@@ -203,10 +203,10 @@ impl Optimizer {
             let mut new_state: Vec<Vec<u16>> = vec![vec![INF; 4]; n];
 
             for j in 0..n - 1 {
-                for k in 0..4 {
-                    if state[j][k] < INF {
+                for (k, &time_for_dir) in state[j].iter().enumerate() {
+                    if time_for_dir < INF {
                         for jj in 0..n - 1 {
-                            for kk in 0..4 {
+                            for (kk, new_time_for_dir) in new_state[jj].iter_mut().enumerate() {
                                 if !(j == jj && k == kk)
                                     && let w = self.distance(
                                         (self.vs[j], Dir::from_id(k)),
@@ -214,7 +214,7 @@ impl Optimizer {
                                     )
                                     && w < INF
                                 {
-                                    new_state[jj][kk] = new_state[jj][kk].min(state[j][k] + w);
+                                    *new_time_for_dir = (*new_time_for_dir).min(time_for_dir + w);
                                 }
                             }
                         }
