@@ -3,7 +3,7 @@ use std::io::{BufWriter, Write, stdout};
 
 const INF: u64 = 1_000_000_000_000_000;
 
-fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> Option<u64> {
+fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> u64 {
     let n = lps.len();
 
     let indices_by_level: Vec<Vec<usize>> =
@@ -26,7 +26,20 @@ fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> Option<u
         state[j] = lps[j].1;
     }
 
-    todo!()
+    for j in 1..n {
+        let mut new_state = vec![INF; n];
+        let p = indices_by_level[j].partition_point(|&k| k < j);
+
+        if p < n {
+            for k in p..indices_by_level[j].len() {
+                todo!();
+            }
+        }
+
+        state = new_state;
+    }
+
+    state.into_iter().min().unwrap()
 }
 
 fn main() {
@@ -39,10 +52,14 @@ fn main() {
         lps: [(Usize1, u64); n],
     }
 
-    let result = min_total_stamina_to_defeat_final_monster(lps)
-        .map(|x| x.to_string())
-        .unwrap_or("-1".to_string());
+    let result = min_total_stamina_to_defeat_final_monster(lps);
 
-    writeln!(writer, "{result}").unwrap();
+    let output = if result < INF {
+        result.to_string()
+    } else {
+        "-1".to_string()
+    };
+
+    writeln!(writer, "{output}").unwrap();
     writer.flush().unwrap();
 }
