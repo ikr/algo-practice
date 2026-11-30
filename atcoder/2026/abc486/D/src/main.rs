@@ -19,6 +19,10 @@ fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> u64 {
         return INF;
     }
 
+    if top_level == 0 {
+        return lps.last().unwrap().1;
+    }
+
     let indices_by_level: Vec<Vec<usize>> = lps
         .iter()
         .enumerate()
