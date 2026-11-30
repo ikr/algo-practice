@@ -41,20 +41,22 @@ fn min_total_stamina_to_defeat_final_monster(lps: Vec<(usize, u64)>) -> u64 {
     }
 
     #[allow(clippy::needless_range_loop)]
-    for j in 1..=top_level {
+    for j in 1..top_level {
         let mut new_state = vec![INF; lps.len()];
         let lo = prefix_min(&state);
 
-        for &k in &indices_by_level[j] {
-            if k != 0 && lo[k - 1] < INF {
-                new_state[k] = lo[k - 1] + lps[k].1;
+        for jj in 0..=j {
+            for &k in &indices_by_level[jj] {
+                if k != 0 && lo[k - 1] < INF {
+                    new_state[k] = new_state[k].min(lo[k - 1] + lps[k].1);
+                }
             }
         }
 
         state = new_state;
     }
 
-    state.into_iter().min().unwrap()
+    state.into_iter().min().unwrap() + lps.last().unwrap().1
 }
 
 fn main() {
