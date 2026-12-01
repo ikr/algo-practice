@@ -9,7 +9,7 @@ fn main() {
         .into_iter()
         .counts()
         .into_iter()
-        .k_largest_by_key(3, |(_, f)| *f)
+        .k_smallest_by_key(3, |(_, f)| *f)
         .map(|(x, _)| x)
         .collect_array()
         .unwrap();
