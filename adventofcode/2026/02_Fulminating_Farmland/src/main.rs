@@ -1,3 +1,4 @@
+use itertools::Itertools;
 use proconio::input;
 
 const PATTERN: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
@@ -18,12 +19,24 @@ fn main() {
         program: String,
     }
 
-    let result = program
-        .chars()
-        .fold(('r', 0), |(source, total), target| {
-            (target, total + pat_distance(source, target))
-        })
-        .1;
+    let mut fqs = program.chars().counts();
+    let mut source = 'r';
+    let mut result = 0;
+
+    while !fqs.is_empty() {
+        let target = *fqs
+            .keys()
+            .max_by_key(|&&k| pat_distance(source, k))
+            .unwrap();
+
+        fqs.entry(target).and_modify(|f| *f -= 1);
+        if let Some(0) = fqs.get(&target) {
+            fqs.remove(&target);
+        }
+
+        result += pat_distance(source, target);
+        source = target;
+    }
 
     println!("{result}");
 }
