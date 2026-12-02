@@ -6,7 +6,7 @@ fn pat_distance(x: char, y: char) -> usize {
     let ix = PATTERN.iter().position(|&c| c == x).unwrap();
     let iy = PATTERN.iter().position(|&c| c == y).unwrap();
 
-    if ix <= iy {
+    if ix < iy {
         iy - ix
     } else {
         PATTERN.len() - ix + iy
@@ -18,5 +18,12 @@ fn main() {
         program: String,
     }
 
-    let result = program.chars().fold(0, |agg, c| agg + pat_distance(c));
+    let result = program
+        .chars()
+        .fold(('r', 0), |(source, total), target| {
+            (target, total + pat_distance(source, target))
+        })
+        .1;
+
+    println!("{result}");
 }
