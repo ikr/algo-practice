@@ -1,3 +1,5 @@
+use std::collections::hash_map::Entry;
+
 use itertools::Itertools;
 use proconio::input;
 
@@ -29,9 +31,12 @@ fn main() {
             .max_by_key(|&&k| pat_distance(source, k))
             .unwrap();
 
-        fqs.entry(target).and_modify(|f| *f -= 1);
-        if let Some(0) = fqs.get(&target) {
-            fqs.remove(&target);
+        if let Entry::Occupied(mut e) = fqs.entry(target) {
+            *e.get_mut() -= 1;
+
+            if *e.get() == 0 {
+                e.remove();
+            }
         }
 
         result += pat_distance(source, target);
