@@ -181,25 +181,36 @@ impl Maze {
             .count()
     }
 
-    // fn min_time_to_collect_enough_deposits(&self, cycle: &[(Crd, Dir)]) -> usize {
-    //     let cycle_yield = self.path_yield(cycle);
-    //     let main_deposit = *cycle.first().unwrap();
+    fn min_time_to_collect_enough_deposits(&self, cycle: &[(Crd, Dir)]) -> usize {
+        let cycle_yield = self.path_yield(cycle);
+        eprintln!("Yield: {cycle_yield}");
 
-    //     let pre = self.shortest_path((self.source, Dir::E), main_deposit);
-    //     let pre_yield = self.path_yield(&pre);
+        let equator: Vec<_> = cycle
+            .iter()
+            .filter(|u| u.0.0 == self.source.0)
+            .sorted_by(|u, v| u.0.cmp(&v.0))
+            .collect();
 
-    //     let post = self.shortest_path(main_deposit, (self.sink, Dir::E));
-    //     let post_yield = self.path_yield(&post);
+        eprintln!("Equator {equator:?}");
 
-    //     let total_time = |k: usize| -> usize { pre.len() - 1 + k * cycle.len() + post.len() - 1 };
-    //     let total_yield = |k: usize| -> usize { pre_yield + k * cycle_yield + post_yield };
+        todo!()
+        // let main_deposit = *cycle.first().unwrap();
 
-    //     let mut num_cycles: usize = 1;
-    //     while total_yield(num_cycles) < NUM_TARGET_DEPOSITS {
-    //         num_cycles += 1;
-    //     }
-    //     total_time(num_cycles)
-    // }
+        // let pre = self.shortest_path((self.source, Dir::E), main_deposit);
+        // let pre_yield = self.path_yield(&pre);
+
+        // let post = self.shortest_path(main_deposit, (self.sink, Dir::E));
+        // let post_yield = self.path_yield(&post);
+
+        // let total_time = |k: usize| -> usize { pre.len() - 1 + k * cycle.len() + post.len() - 1 };
+        // let total_yield = |k: usize| -> usize { pre_yield + k * cycle_yield + post_yield };
+
+        // let mut num_cycles: usize = 1;
+        // while total_yield(num_cycles) < NUM_TARGET_DEPOSITS {
+        //     num_cycles += 1;
+        // }
+        // total_time(num_cycles)
+    }
 }
 
 fn main() {
@@ -227,28 +238,15 @@ fn main() {
             maze.shortest_path(u, v)
                 .and_then(|p| maze.close_into_cycle(p))
         })
-        .min_by(|one, two| {
+        .max_by(|one, two| {
             let (a, b) = (maze.path_yield(one), one.len());
             let (c, d) = (maze.path_yield(two), two.len());
             (a * d).cmp(&(b * c))
         })
         .unwrap();
 
-    eprintln!("{best_cycle:?} of length {}", best_cycle.len());
+    eprintln!("Best cycle {best_cycle:?} of length {}", best_cycle.len());
 
-    let equator: Vec<_> = best_cycle
-        .into_iter()
-        .filter(|u| u.0.0 == maze.source.0)
-        .sorted_by(|u, v| u.0.cmp(&v.0))
-        .collect();
-
-    eprintln!("{equator:?}");
-
-    // let result = cycles
-    //     .into_iter()
-    //     .map(|cycle| maze.min_time_to_collect_enough_deposits(&cycle))
-    //     .min()
-    //     .unwrap();
-
-    // println!("{result}");
+    let result = maze.min_time_to_collect_enough_deposits(&best_cycle);
+    println!("{result}");
 }
