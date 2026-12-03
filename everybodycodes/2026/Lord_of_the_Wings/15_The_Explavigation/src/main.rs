@@ -6,7 +6,7 @@ use std::{
 
 const NUM_TARGET_DEPOSITS: usize = 2026;
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, PartialOrd, Ord)]
 struct Crd(i8, i8);
 
 impl Crd {
@@ -126,7 +126,7 @@ impl Maze {
             .collect()
     }
 
-    fn shortest_path(&self, a: (Crd, Dir), b: (Crd, Dir)) -> Vec<(Crd, Dir)> {
+    fn shortest_path(&self, a: (Crd, Dir), b: (Crd, Dir)) -> Option<Vec<(Crd, Dir)>> {
         assert!(!self.walls.contains(&a.0));
         assert!(!self.walls.contains(&b.0));
 
@@ -147,7 +147,7 @@ impl Maze {
         }
 
         if !pre.contains_key(&b) {
-            return vec![];
+            return None;
         }
 
         let mut result = vec![b];
@@ -159,7 +159,20 @@ impl Maze {
         }
 
         result.reverse();
-        result
+        Some(result)
+    }
+
+    fn close_into_cycle(&self, mut path: Vec<(Crd, Dir)>) -> Option<Vec<(Crd, Dir)>> {
+        assert!(path.len() >= 2, "{:?}", path);
+        let u = *path.first().unwrap();
+        let v = *path.last().unwrap();
+        assert_ne!(u, v);
+
+        self.shortest_path(v, u).map(|mut closing_path| {
+            closing_path.pop();
+            path.extend(closing_path.into_iter().skip(1));
+            path
+        })
     }
 
     fn path_yield(&self, path: &[(Crd, Dir)]) -> usize {
@@ -168,25 +181,25 @@ impl Maze {
             .count()
     }
 
-    fn min_time_to_collect_enough_deposits(&self, cycle: &[(Crd, Dir)]) -> usize {
-        let cycle_yield = self.path_yield(cycle);
-        let main_deposit = *cycle.first().unwrap();
+    // fn min_time_to_collect_enough_deposits(&self, cycle: &[(Crd, Dir)]) -> usize {
+    //     let cycle_yield = self.path_yield(cycle);
+    //     let main_deposit = *cycle.first().unwrap();
 
-        let pre = self.shortest_path((self.source, Dir::E), main_deposit);
-        let pre_yield = self.path_yield(&pre);
+    //     let pre = self.shortest_path((self.source, Dir::E), main_deposit);
+    //     let pre_yield = self.path_yield(&pre);
 
-        let post = self.shortest_path(main_deposit, (self.sink, Dir::E));
-        let post_yield = self.path_yield(&post);
+    //     let post = self.shortest_path(main_deposit, (self.sink, Dir::E));
+    //     let post_yield = self.path_yield(&post);
 
-        let total_time = |k: usize| -> usize { pre.len() - 1 + k * cycle.len() + post.len() - 1 };
-        let total_yield = |k: usize| -> usize { pre_yield + k * cycle_yield + post_yield };
+    //     let total_time = |k: usize| -> usize { pre.len() - 1 + k * cycle.len() + post.len() - 1 };
+    //     let total_yield = |k: usize| -> usize { pre_yield + k * cycle_yield + post_yield };
 
-        let mut num_cycles: usize = 1;
-        while total_yield(num_cycles) < NUM_TARGET_DEPOSITS {
-            num_cycles += 1;
-        }
-        total_time(num_cycles)
-    }
+    //     let mut num_cycles: usize = 1;
+    //     while total_yield(num_cycles) < NUM_TARGET_DEPOSITS {
+    //         num_cycles += 1;
+    //     }
+    //     total_time(num_cycles)
+    // }
 }
 
 fn main() {
@@ -198,33 +211,44 @@ fn main() {
 
     let maze = Maze::new(grid);
 
-    let cycles: Vec<Vec<(Crd, Dir)>> = maze
+    let vertices: Vec<(Crd, Dir)> = maze
         .deposits
         .iter()
+        .copied()
         .cartesian_product(Dir::all())
-        .filter_map(|(&crd, dir)| {
-            if maze.walls.contains(&(crd + dir.delta())) {
-                None
-            } else {
-                let u = (crd, dir.opposite());
-                let v = (crd + dir.delta(), dir.opposite());
-                let path = maze.shortest_path(u, v);
-                (!path.is_empty()).then_some(path)
-            }
-        })
         .collect();
 
-    let best_cycle = cycles
-        .iter()
-        .min_by_key(|cycle| maze.min_time_to_collect_enough_deposits(cycle))
-        .unwrap();
-    eprintln!("{best_cycle:?}");
-
-    let result = cycles
+    let best_cycle = vertices
+        .clone()
         .into_iter()
-        .map(|cycle| maze.min_time_to_collect_enough_deposits(&cycle))
-        .min()
+        .cartesian_product(vertices)
+        .filter(|(u, v)| u.0 != v.0)
+        .filter_map(|(u, v)| {
+            maze.shortest_path(u, v)
+                .and_then(|p| maze.close_into_cycle(p))
+        })
+        .min_by(|one, two| {
+            let (a, b) = (maze.path_yield(one), one.len());
+            let (c, d) = (maze.path_yield(two), two.len());
+            (a * d).cmp(&(b * c))
+        })
         .unwrap();
 
-    println!("{result}");
+    eprintln!("{best_cycle:?} of length {}", best_cycle.len());
+
+    let equator: Vec<_> = best_cycle
+        .into_iter()
+        .filter(|u| u.0.0 == maze.source.0)
+        .sorted_by(|u, v| u.0.cmp(&v.0))
+        .collect();
+
+    eprintln!("{equator:?}");
+
+    // let result = cycles
+    //     .into_iter()
+    //     .map(|cycle| maze.min_time_to_collect_enough_deposits(&cycle))
+    //     .min()
+    //     .unwrap();
+
+    // println!("{result}");
 }
