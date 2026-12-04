@@ -12,7 +12,7 @@ fn shortest_pattern(s: String) -> String {
         for (i, &x) in xs.iter().enumerate() {
             match pat[i % m] {
                 '?' => pat[i % m] = x,
-                y if y != x => continue 'mloop,
+                y if x != '?' && y != x => continue 'mloop,
                 _ => {}
             }
         }
@@ -32,9 +32,10 @@ fn shortest_pattern(s: String) -> String {
 fn main() {
     let lines: Vec<String> = stdin().lock().lines().map(|line| line.unwrap()).collect();
 
-    for line in lines {
-        eprint!("{line}");
-        let pat = shortest_pattern(line);
-        eprintln!(" -> {pat}");
-    }
+    let result: usize = lines
+        .into_iter()
+        .map(|line| shortest_pattern(line).len())
+        .sum();
+
+    println!("{result}");
 }
