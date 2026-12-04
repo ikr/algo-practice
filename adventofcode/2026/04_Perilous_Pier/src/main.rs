@@ -31,11 +31,6 @@ fn shortest_pattern(s: String) -> String {
 
 fn main() {
     let lines: Vec<String> = stdin().lock().lines().map(|line| line.unwrap()).collect();
-
-    let result: usize = lines
-        .into_iter()
-        .map(|line| shortest_pattern(line).len())
-        .sum();
-
+    let result = shortest_pattern(lines.join("")).len();
     println!("{result}");
 }
