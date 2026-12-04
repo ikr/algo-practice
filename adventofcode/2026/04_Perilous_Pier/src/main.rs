@@ -1,7 +1,5 @@
 use std::io::{BufRead, stdin};
 
-const AZ: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
-
 fn shortest_pattern(s: String) -> String {
     let xs: Vec<_> = s.chars().collect();
     let n = xs.len();
@@ -19,7 +17,7 @@ fn shortest_pattern(s: String) -> String {
 
         for y in &mut pat {
             if *y == '?' {
-                *y = AZ[0];
+                *y = 'r';
             }
         }
 
