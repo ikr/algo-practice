@@ -186,21 +186,27 @@ impl Optimizer {
             .unwrap_or(&INF)
     }
 
-    fn min_time_to_collect_deposits(&self) -> u16 {
+    fn min_time_to_collect_deposits_with_a_trace(
+        &self,
+    ) -> (u16, Vec<Vec<[Option<[usize; 2]>; 4]>>) {
         let n = self.vs.len();
 
         // DP state S(i, j, k) is the minimal time to collect i deposits ending up
         // at the coordinate vs[j] facing in the direction k.
-        let mut state: Vec<Vec<u16>> = vec![vec![INF; 4]; n];
+        let mut state = vec![[INF; 4]; n];
+
+        let mut trace: Vec<Vec<[Option<[usize; 2]>; 4]>> =
+            vec![vec![[None; 4]]; TARGET_NUM_DEPOSITS + 1];
 
         for (j, &v) in self.vs.iter().enumerate() {
             for (k, d) in Dir::all().into_iter().enumerate() {
+                trace[1][j][k] = Some([j, k]);
                 state[j][k] = self.distance(self.source, (v, d));
             }
         }
 
-        for _i in 2..=TARGET_NUM_DEPOSITS {
-            let mut new_state: Vec<Vec<u16>> = vec![vec![INF; 4]; n];
+        for i in 2..=TARGET_NUM_DEPOSITS {
+            let mut new_state = vec![[INF; 4]; n];
 
             for j in 0..n - 1 {
                 for (k, &time_for_dir) in state[j].iter().enumerate() {
@@ -214,6 +220,10 @@ impl Optimizer {
                                     )
                                     && w < INF
                                 {
+                                    if time_for_dir + w < *new_time_for_dir {
+                                        trace[i][jj][kk] = Some([j, k]);
+                                    }
+
                                     *new_time_for_dir = (*new_time_for_dir).min(time_for_dir + w);
                                 }
                             }
@@ -235,7 +245,7 @@ impl Optimizer {
             }
         }
 
-        state[n - 1][Dir::E.id()]
+        (state[n - 1][Dir::E.id()], trace)
     }
 }
 
@@ -282,5 +292,6 @@ fn main() {
         immediate_distances,
     };
 
-    println!("{}", opt.min_time_to_collect_deposits());
+    let (result, _trace) = opt.min_time_to_collect_deposits_with_a_trace();
+    println!("{result}");
 }
