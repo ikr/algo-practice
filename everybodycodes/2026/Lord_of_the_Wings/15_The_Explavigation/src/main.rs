@@ -7,8 +7,8 @@ use std::{
 
 const INF: u16 = 55_555;
 const TARGET_NUM_DEPOSITS: usize = 202620262026;
-const WARMUP_NUM_DEPOSITS: usize = 503;
-const STABILIZATION_NUM_DEPOSITS: usize = 157;
+const WARMUP_NUM_DEPOSITS: usize = 300;
+const STABILIZATION_NUM_DEPOSITS: usize = 80;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Crd(i8, i8);
@@ -365,6 +365,7 @@ fn main() {
     let pre = route[..WARMUP_NUM_DEPOSITS - STABILIZATION_NUM_DEPOSITS].to_vec();
     let pre_distance = opt.traced_path_distance(&pre) as usize;
     let deposits_period = tail_period(&pre).unwrap();
+    dbg!(deposits_period);
     let deposits_pattern: Vec<_> = pre.rchunks(deposits_period).next().unwrap().to_vec();
     let deposits_pattern_distance = opt.traced_cycle_distance(&deposits_pattern) as usize;
 
