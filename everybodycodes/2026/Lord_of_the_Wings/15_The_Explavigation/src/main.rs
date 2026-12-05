@@ -7,8 +7,8 @@ use std::{
 
 const INF: u16 = 55_555;
 const TARGET_NUM_DEPOSITS: usize = 202620262026;
-const WARMUP_NUM_DEPOSITS: usize = 400;
-const STABILIZATION_NUM_DEPOSITS: usize = 100;
+const WARMUP_NUM_DEPOSITS: usize = 500;
+const STABILIZATION_NUM_DEPOSITS: usize = 150;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Crd(i8, i8);
