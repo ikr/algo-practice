@@ -7,8 +7,8 @@ use std::{
 
 const INF: u16 = 55_555;
 const TARGET_NUM_DEPOSITS: usize = 202620262026;
-const WARMUP_NUM_DEPOSITS: usize = 300;
-const STABILIZATION_NUM_DEPOSITS: usize = 80;
+const WARMUP_NUM_DEPOSITS: usize = 2000;
+const STABILIZATION_NUM_DEPOSITS: usize = 1000;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Crd(i8, i8);
@@ -373,17 +373,23 @@ fn main() {
         (TARGET_NUM_DEPOSITS - pre.len() - STABILIZATION_NUM_DEPOSITS) / deposits_period;
 
     let [j0, k0] = *deposits_pattern.last().unwrap();
+    let mut post_distance = usize::MAX;
 
-    let opt = Optimizer {
-        target_num_deposits: TARGET_NUM_DEPOSITS - pre.len() + 1
-            - deposit_pattern_repeats * deposits_period,
+    for dir0 in Dir::all()
+        .into_iter()
+        .filter(|&d| d != Dir::from_id(k0).opposite())
+    {
+        let opt = Optimizer {
+            target_num_deposits: TARGET_NUM_DEPOSITS - pre.len() + 1
+                - deposit_pattern_repeats * deposits_period,
 
-        source: (opt.vs[j0], Dir::from_id(k0)),
+            source: (opt.vs[j0], dir0),
+            ..opt.clone()
+        };
 
-        ..opt.clone()
-    };
-
-    let post_distance = opt.min_time_to_collect_deposits_with_a_trace().0 as usize;
+        post_distance =
+            post_distance.min(opt.min_time_to_collect_deposits_with_a_trace().0 as usize);
+    }
 
     let result: usize =
         pre_distance + deposit_pattern_repeats * deposits_pattern_distance + post_distance;
