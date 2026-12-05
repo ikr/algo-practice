@@ -6,7 +6,7 @@ use std::{
 };
 
 const INF: u16 = 55_555;
-const TARGET_NUM_DEPOSITS: usize = 202620262026;
+const TARGET_NUM_DEPOSITS: usize = 2026; //20262026;
 const WARMUP_NUM_DEPOSITS: usize = 400;
 const STABILIZATION_NUM_DEPOSITS: usize = 100;
 
@@ -347,8 +347,30 @@ fn main() {
 
     route.reverse();
     let pre = route[..WARMUP_NUM_DEPOSITS - STABILIZATION_NUM_DEPOSITS].to_vec();
-    let pre_time = opt.traced_cycle_distance(&pre) as usize;
+    let pre_distance = opt.traced_cycle_distance(&pre) as usize;
     let deposits_period = tail_period(&pre).unwrap();
     let deposits_pattern: Vec<_> = pre.rchunks(deposits_period).next().unwrap().to_vec();
-    let deposits_pattern_time = opt.traced_cycle_distance(&deposits_pattern) as usize;
+    let deposits_pattern_distance = opt.traced_cycle_distance(&deposits_pattern) as usize;
+
+    let deposit_pattern_repeats =
+        (TARGET_NUM_DEPOSITS - pre.len() - STABILIZATION_NUM_DEPOSITS) / deposits_period;
+
+    let [j0, k0] = *deposits_pattern.last().unwrap();
+
+    let opt = Optimizer {
+        target_num_deposits: TARGET_NUM_DEPOSITS
+            - pre.len()
+            - deposit_pattern_repeats * deposits_period,
+
+        source: (opt.vs[j0], Dir::from_id(k0)),
+
+        ..opt.clone()
+    };
+
+    let post_distance = opt.min_time_to_collect_deposits_with_a_trace().0 as usize;
+
+    let result: usize =
+        pre_distance + deposit_pattern_repeats * deposits_pattern_distance + post_distance;
+
+    println!("{result}");
 }
