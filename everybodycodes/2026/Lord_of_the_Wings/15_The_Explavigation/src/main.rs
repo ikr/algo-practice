@@ -374,8 +374,7 @@ fn main() {
     let [j0, k0] = *deposits_pattern.last().unwrap();
 
     let opt = Optimizer {
-        target_num_deposits: TARGET_NUM_DEPOSITS
-            - pre.len()
+        target_num_deposits: TARGET_NUM_DEPOSITS - pre.len() + 1
             - deposit_pattern_repeats * deposits_period,
 
         source: (opt.vs[j0], Dir::from_id(k0)),
