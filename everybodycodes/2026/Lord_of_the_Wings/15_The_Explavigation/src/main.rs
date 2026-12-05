@@ -191,6 +191,22 @@ impl Optimizer {
             .unwrap_or(&INF)
     }
 
+    fn traced_path_distance(&self, path: &[[usize; 2]]) -> u16 {
+        self.distance(self.source, (self.vs[path[0][0]], Dir::from_id(path[0][1])))
+            + path
+                .iter()
+                .array_windows()
+                .map(|[&a, &b]| {
+                    let [j, k] = a;
+                    let [jj, kk] = b;
+                    self.distance(
+                        (self.vs[j], Dir::from_id(k)),
+                        (self.vs[jj], Dir::from_id(kk)),
+                    )
+                })
+                .sum::<u16>()
+    }
+
     fn traced_cycle_distance(&self, cycle: &[[usize; 2]]) -> u16 {
         cycle
             .iter()
@@ -347,7 +363,7 @@ fn main() {
 
     route.reverse();
     let pre = route[..WARMUP_NUM_DEPOSITS - STABILIZATION_NUM_DEPOSITS].to_vec();
-    let pre_distance = opt.traced_cycle_distance(&pre) as usize;
+    let pre_distance = opt.traced_path_distance(&pre) as usize;
     let deposits_period = tail_period(&pre).unwrap();
     let deposits_pattern: Vec<_> = pre.rchunks(deposits_period).next().unwrap().to_vec();
     let deposits_pattern_distance = opt.traced_cycle_distance(&deposits_pattern) as usize;
