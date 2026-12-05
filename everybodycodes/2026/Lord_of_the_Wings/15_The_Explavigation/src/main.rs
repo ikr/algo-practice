@@ -1,3 +1,4 @@
+use itertools::Itertools;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     io::{BufRead, stdin},
@@ -5,7 +6,9 @@ use std::{
 };
 
 const INF: u16 = 55_555;
-const TARGET_NUM_DEPOSITS: usize = 2_100;
+const TARGET_NUM_DEPOSITS: usize = 202620262026;
+const WARMUP_NUM_DEPOSITS: usize = 400;
+const STABILIZATION_NUM_DEPOSITS: usize = 100;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Crd(i8, i8);
@@ -169,7 +172,9 @@ impl Maze {
     }
 }
 
+#[derive(Clone)]
 struct Optimizer {
+    target_num_deposits: usize,
     source: (Crd, Dir),
     vs: Vec<Crd>,
     immediate_distances: HashMap<(Crd, Dir, Crd, Dir), u16>,
@@ -186,6 +191,7 @@ impl Optimizer {
             .unwrap_or(&INF)
     }
 
+    #[allow(clippy::type_complexity)]
     fn min_time_to_collect_deposits_with_a_trace(
         &self,
     ) -> (u16, Vec<Vec<[Option<[usize; 2]>; 4]>>) {
@@ -196,7 +202,7 @@ impl Optimizer {
         let mut state = vec![[INF; 4]; n];
 
         let mut trace: Vec<Vec<[Option<[usize; 2]>; 4]>> =
-            vec![vec![[None; 4]; n]; TARGET_NUM_DEPOSITS + 1];
+            vec![vec![[None; 4]; n]; self.target_num_deposits + 1];
 
         for (j, &v) in self.vs.iter().enumerate() {
             for (k, d) in Dir::all().into_iter().enumerate() {
@@ -205,7 +211,8 @@ impl Optimizer {
             }
         }
 
-        for i in 2..=TARGET_NUM_DEPOSITS {
+        #[allow(clippy::needless_range_loop)]
+        for i in 2..=self.target_num_deposits {
             let mut new_state = vec![[INF; 4]; n];
 
             for j in 0..n - 1 {
@@ -241,7 +248,7 @@ impl Optimizer {
 
                 if w < INF {
                     if state[j][k] + w < state[n - 1][Dir::E.id()] {
-                        trace[TARGET_NUM_DEPOSITS][n - 1][Dir::E.id()] = Some([j, k]);
+                        trace[self.target_num_deposits][n - 1][Dir::E.id()] = Some([j, k]);
                     }
 
                     state[n - 1][Dir::E.id()] = state[n - 1][Dir::E.id()].min(state[j][k] + w);
@@ -255,12 +262,11 @@ impl Optimizer {
 
 fn tail_period<T: PartialEq>(xs: &[T]) -> Option<usize> {
     const MARKER_SIZE: usize = 32;
-
     let marker = xs.last_chunk::<MARKER_SIZE>()?;
 
     xs.windows(MARKER_SIZE)
         .rev()
-        .skip(1) // the last window is the marker itself
+        .skip(1)
         .position(|w| w == marker)
         .map(|p| p + 1)
 }
@@ -296,6 +302,7 @@ fn main() {
             });
 
     let opt = Optimizer {
+        target_num_deposits: WARMUP_NUM_DEPOSITS,
         source: (maze.source, Dir::E),
 
         vs: maze
@@ -308,9 +315,7 @@ fn main() {
         immediate_distances,
     };
 
-    let (result, trace) = opt.min_time_to_collect_deposits_with_a_trace();
-    println!("{result}");
-
+    let (_, trace) = opt.min_time_to_collect_deposits_with_a_trace();
     let n = opt.vs.len();
     let mut route: Vec<[usize; 2]> = vec![[n - 1, Dir::E.id()]];
 
@@ -326,6 +331,28 @@ fn main() {
     }
 
     route.reverse();
-    let period = tail_period(&route[..TARGET_NUM_DEPOSITS - 100]);
-    eprintln!("{period:?}");
+    let pre = route[..WARMUP_NUM_DEPOSITS - STABILIZATION_NUM_DEPOSITS].to_vec();
+
+    let pre_time: usize = pre
+        .iter()
+        .circular_array_windows()
+        .map(|[&a, &b]| {
+            let [j, k] = a;
+            let [jj, kk] = b;
+            opt.distance((opt.vs[j], Dir::from_id(k)), (opt.vs[jj], Dir::from_id(kk))) as usize
+        })
+        .sum();
+
+    let deposits_period = tail_period(&pre).unwrap();
+    let deposits_pattern: Vec<_> = pre.rchunks(deposits_period).next().unwrap().to_vec();
+
+    let deposits_pattern_time: usize = deposits_pattern
+        .iter()
+        .circular_array_windows()
+        .map(|[&a, &b]| {
+            let [j, k] = a;
+            let [jj, kk] = b;
+            opt.distance((opt.vs[j], Dir::from_id(k)), (opt.vs[jj], Dir::from_id(kk))) as usize
+        })
+        .sum();
 }
