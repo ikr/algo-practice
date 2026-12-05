@@ -5,7 +5,7 @@ use std::{
 };
 
 const INF: u16 = 55_555;
-const TARGET_NUM_DEPOSITS: usize = 256;
+const TARGET_NUM_DEPOSITS: usize = 2_100;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Crd(i8, i8);
@@ -253,6 +253,18 @@ impl Optimizer {
     }
 }
 
+fn tail_period<T: PartialEq>(xs: &[T]) -> Option<usize> {
+    const MARKER_SIZE: usize = 32;
+
+    let marker = xs.last_chunk::<MARKER_SIZE>()?;
+
+    xs.windows(MARKER_SIZE)
+        .rev()
+        .skip(1) // the last window is the marker itself
+        .position(|w| w == marker)
+        .map(|p| p + 1)
+}
+
 fn main() {
     let grid: Vec<Vec<char>> = stdin()
         .lock()
@@ -314,12 +326,6 @@ fn main() {
     }
 
     route.reverse();
-
-    eprintln!(
-        "{:?}",
-        route
-            .into_iter()
-            .map(|[j, k]| (opt.vs[j], Dir::from_id(k)))
-            .collect::<Vec<_>>()
-    );
+    let period = tail_period(&route[..TARGET_NUM_DEPOSITS - 100]);
+    eprintln!("{period:?}");
 }
