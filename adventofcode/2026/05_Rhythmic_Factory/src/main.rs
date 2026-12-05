@@ -1,6 +1,6 @@
 use itertools::Itertools;
 use std::{
-    collections::VecDeque,
+    collections::{HashSet, VecDeque},
     io::{Read, stdin},
 };
 
@@ -62,19 +62,21 @@ fn main() {
         .map(decode_button_op)
         .collect();
 
-    let mut seen: Vec<u64> = vec![];
-    let mut q: VecDeque<(u64, usize)> = VecDeque::from([(0, 0)]);
+    let mut seen: HashSet<u64> = HashSet::new();
+    let mut q: VecDeque<u64> = VecDeque::from([0]);
 
-    while let Some((x, presses)) = q.pop_front() {
-        seen.push(x);
+    while let Some(x) = q.pop_front() {
+        seen.insert(x);
 
-        if presses < 3 {
-            for &op in &ops {
-                q.push_back((op.apply(x), presses + 1));
+        for &op in &ops {
+            let y = op.apply(x);
+
+            if y < 10_000 && !seen.contains(&y) {
+                q.push_back(y);
             }
         }
     }
 
-    let result: u64 = seen.into_iter().unique().sum();
+    let result: u64 = seen.into_iter().sum();
     println!("{result}");
 }
