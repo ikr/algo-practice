@@ -5,7 +5,7 @@ use std::{
 };
 
 const INF: u16 = 55_555;
-const TARGET_NUM_DEPOSITS: usize = 2026;
+const TARGET_NUM_DEPOSITS: usize = 256;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Crd(i8, i8);
@@ -196,7 +196,7 @@ impl Optimizer {
         let mut state = vec![[INF; 4]; n];
 
         let mut trace: Vec<Vec<[Option<[usize; 2]>; 4]>> =
-            vec![vec![[None; 4]]; TARGET_NUM_DEPOSITS + 1];
+            vec![vec![[None; 4]; n]; TARGET_NUM_DEPOSITS + 1];
 
         for (j, &v) in self.vs.iter().enumerate() {
             for (k, d) in Dir::all().into_iter().enumerate() {
@@ -240,6 +240,10 @@ impl Optimizer {
                 let w = self.distance((self.vs[j], Dir::from_id(k)), (self.vs[n - 1], Dir::E));
 
                 if w < INF {
+                    if state[j][k] + w < state[n - 1][Dir::E.id()] {
+                        trace[TARGET_NUM_DEPOSITS][n - 1][Dir::E.id()] = Some([j, k]);
+                    }
+
                     state[n - 1][Dir::E.id()] = state[n - 1][Dir::E.id()].min(state[j][k] + w);
                 }
             }
@@ -292,6 +296,30 @@ fn main() {
         immediate_distances,
     };
 
-    let (result, _trace) = opt.min_time_to_collect_deposits_with_a_trace();
+    let (result, trace) = opt.min_time_to_collect_deposits_with_a_trace();
     println!("{result}");
+
+    let n = opt.vs.len();
+    let mut route: Vec<[usize; 2]> = vec![[n - 1, Dir::E.id()]];
+
+    for cur in trace.into_iter().rev() {
+        let [j, k] = *route.last().unwrap();
+        let a = cur[j][k].unwrap();
+
+        if a == [j, k] {
+            break;
+        }
+
+        route.push(a);
+    }
+
+    route.reverse();
+
+    eprintln!(
+        "{:?}",
+        route
+            .into_iter()
+            .map(|[j, k]| (opt.vs[j], Dir::from_id(k)))
+            .collect::<Vec<_>>()
+    );
 }
