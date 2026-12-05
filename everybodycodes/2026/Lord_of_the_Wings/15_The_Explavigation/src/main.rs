@@ -191,6 +191,21 @@ impl Optimizer {
             .unwrap_or(&INF)
     }
 
+    fn traced_cycle_distance(&self, cycle: &[[usize; 2]]) -> u16 {
+        cycle
+            .iter()
+            .circular_array_windows()
+            .map(|[&a, &b]| {
+                let [j, k] = a;
+                let [jj, kk] = b;
+                self.distance(
+                    (self.vs[j], Dir::from_id(k)),
+                    (self.vs[jj], Dir::from_id(kk)),
+                )
+            })
+            .sum()
+    }
+
     #[allow(clippy::type_complexity)]
     fn min_time_to_collect_deposits_with_a_trace(
         &self,
@@ -332,27 +347,8 @@ fn main() {
 
     route.reverse();
     let pre = route[..WARMUP_NUM_DEPOSITS - STABILIZATION_NUM_DEPOSITS].to_vec();
-
-    let pre_time: usize = pre
-        .iter()
-        .circular_array_windows()
-        .map(|[&a, &b]| {
-            let [j, k] = a;
-            let [jj, kk] = b;
-            opt.distance((opt.vs[j], Dir::from_id(k)), (opt.vs[jj], Dir::from_id(kk))) as usize
-        })
-        .sum();
-
+    let pre_time = opt.traced_cycle_distance(&pre) as usize;
     let deposits_period = tail_period(&pre).unwrap();
     let deposits_pattern: Vec<_> = pre.rchunks(deposits_period).next().unwrap().to_vec();
-
-    let deposits_pattern_time: usize = deposits_pattern
-        .iter()
-        .circular_array_windows()
-        .map(|[&a, &b]| {
-            let [j, k] = a;
-            let [jj, kk] = b;
-            opt.distance((opt.vs[j], Dir::from_id(k)), (opt.vs[jj], Dir::from_id(kk))) as usize
-        })
-        .sum();
+    let deposits_pattern_time = opt.traced_cycle_distance(&deposits_pattern) as usize;
 }
