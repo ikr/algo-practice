@@ -6,7 +6,7 @@ use std::{
 };
 
 const INF: u16 = 55_555;
-const TARGET_NUM_DEPOSITS: usize = 2026; //20262026;
+const TARGET_NUM_DEPOSITS: usize = 202620262026;
 const WARMUP_NUM_DEPOSITS: usize = 400;
 const STABILIZATION_NUM_DEPOSITS: usize = 100;
 
