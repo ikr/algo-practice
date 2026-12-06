@@ -51,7 +51,7 @@ impl Layout {
     fn extend_from(&self, grid: Grid, roco: [usize; 2]) -> Option<Grid> {
         let [i, j] = roco;
         assert_ne!(grid[i][j], usize::MAX);
-        let grid_side_length = grid.len().isqrt();
+        let grid_side_length = grid.len();
 
         let mut vs_to_assign = self.graph[grid[i][j]].clone();
         let mut targets = adjacent_in_grid(grid_side_length, grid_side_length, roco);
@@ -89,9 +89,9 @@ impl Layout {
                 } else {
                     continue 'perm;
                 }
-
-                return Some(sub_grid);
             }
+
+            return Some(sub_grid);
         }
 
         None
