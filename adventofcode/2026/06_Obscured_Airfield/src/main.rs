@@ -1,6 +1,8 @@
 use itertools::Itertools;
 use std::io::{BufRead, stdin};
 
+type Grid = Vec<Vec<usize>>;
+
 fn zero_the_year(x: usize) -> usize {
     if x == 2026 { 0 } else { x }
 }
@@ -15,6 +17,28 @@ fn decode_line(s: String) -> (usize, Vec<usize>) {
         .collect();
 
     (u, vs)
+}
+
+struct Layout {
+    graph: Vec<Vec<usize>>,
+}
+
+impl Layout {
+    fn a_corner_vertex(&self) -> usize {
+        self.graph.iter().position(|vs| vs.len() == 2).unwrap()
+    }
+
+    fn empty_grid(&self, top_left_corner_vertex: usize) -> Grid {
+        let a = self.graph.len().isqrt();
+        let mut grid = vec![vec![usize::MAX; a]; a];
+        grid[0][0] = top_left_corner_vertex;
+        grid
+    }
+
+    fn extend_from(&self, mut grid: Grid, roco: [usize; 2]) -> Option<Grid> {
+        let [i, j] = roco;
+        assert_ne!(grid[i][j], usize::MAX);
+    }
 }
 
 fn main() {
@@ -46,6 +70,6 @@ fn main() {
                 agg
             });
 
-    let height = capacity_for_lights.isqrt();
-    let width = height;
+    let layout = Layout { graph };
+    eprintln!("{:?}", layout.a_corner_vertex());
 }
