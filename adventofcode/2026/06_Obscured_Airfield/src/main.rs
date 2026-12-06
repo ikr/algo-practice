@@ -19,6 +19,19 @@ fn decode_line(s: String) -> (usize, Vec<usize>) {
     (u, vs)
 }
 
+fn adjacent_in_grid(height: usize, width: usize, roco: [usize; 2]) -> Vec<[usize; 2]> {
+    const DIRS: [[isize; 2]; 4] = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+    let [i, j] = roco;
+
+    DIRS.into_iter()
+        .filter_map(|[di, dj]| {
+            let ni = i.checked_add_signed(di)?;
+            let nj = j.checked_add_signed(dj)?;
+            (ni < height && nj < width).then_some([ni, nj])
+        })
+        .collect()
+}
+
 struct Layout {
     graph: Vec<Vec<usize>>,
 }
@@ -35,9 +48,53 @@ impl Layout {
         grid
     }
 
-    fn extend_from(&self, mut grid: Grid, roco: [usize; 2]) -> Option<Grid> {
+    fn extend_from(&self, grid: Grid, roco: [usize; 2]) -> Option<Grid> {
         let [i, j] = roco;
         assert_ne!(grid[i][j], usize::MAX);
+        let grid_side_length = grid.len().isqrt();
+
+        let mut vs_to_assign = self.graph[grid[i][j]].clone();
+        let mut targets = adjacent_in_grid(grid_side_length, grid_side_length, roco);
+
+        let already_assigned_vs: Vec<_> = vs_to_assign
+            .iter()
+            .copied()
+            .filter(|&u| targets.iter().any(|&[i, j]| grid[i][j] == u))
+            .collect();
+
+        for av in already_assigned_vs {
+            vs_to_assign.retain(|&v| v != av);
+            targets.retain(|&[i, j]| grid[i][j] != av);
+        }
+
+        let n = vs_to_assign.len();
+        if n != targets.len() {
+            return None;
+        }
+
+        'perm: for vs in vs_to_assign.into_iter().permutations(n) {
+            let mut sub_grid = grid.clone();
+
+            for (v, &[i, j]) in vs.into_iter().zip(targets.iter()) {
+                if grid[i][j] == usize::MAX {
+                    sub_grid[i][j] = v;
+                } else if grid[i][j] != v {
+                    continue 'perm;
+                }
+            }
+
+            for &[i, j] in &targets {
+                if let Some(sub_sub_grid) = self.extend_from(sub_grid.clone(), [i, j]) {
+                    sub_grid = sub_sub_grid;
+                } else {
+                    continue 'perm;
+                }
+
+                return Some(sub_grid);
+            }
+        }
+
+        None
     }
 }
 
@@ -71,5 +128,10 @@ fn main() {
             });
 
     let layout = Layout { graph };
-    eprintln!("{:?}", layout.a_corner_vertex());
+
+    let grid = layout
+        .extend_from(layout.empty_grid(layout.a_corner_vertex()), [0, 0])
+        .unwrap();
+
+    eprintln!("{grid:?}")
 }
