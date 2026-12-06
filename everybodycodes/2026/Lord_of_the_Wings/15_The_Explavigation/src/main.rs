@@ -7,8 +7,8 @@ use std::{
 
 const INF: u16 = 55_555;
 const TARGET_NUM_DEPOSITS: usize = 202620262026;
-const WARMUP_NUM_DEPOSITS: usize = 58 * 10 + (TARGET_NUM_DEPOSITS % 58);
-const STABILIZATION_NUM_DEPOSITS: usize = 100;
+const WARMUP_NUM_DEPOSITS: usize = 58 * 12 + 33; // Tried all offsets from the period of 58
+const STABILIZATION_NUM_DEPOSITS: usize = 58 * 4;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Crd(i8, i8);
