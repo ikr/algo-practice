@@ -32,13 +32,32 @@ fn adjacent_in_grid(height: usize, width: usize, roco: [usize; 2]) -> Vec<[usize
         .collect()
 }
 
+fn crd_of<T: PartialEq>(grid: &[Vec<T>], needle: T) -> [usize; 2] {
+    for (i, row) in grid.iter().enumerate() {
+        for (j, cell) in row.iter().enumerate() {
+            if *cell == needle {
+                return [i, j];
+            }
+        }
+    }
+
+    unreachable!()
+}
+
 struct Layout {
     graph: Vec<Vec<usize>>,
 }
 
 impl Layout {
     fn a_corner_vertex(&self) -> usize {
-        self.graph.iter().position(|vs| vs.len() == 2).unwrap()
+        let corners: Vec<_> = self
+            .graph
+            .iter()
+            .enumerate()
+            .filter_map(|(i, vs)| (vs.len() == 2).then_some(i))
+            .collect();
+
+        corners[2]
     }
 
     fn empty_grid(&self, top_left_corner_vertex: usize) -> Grid {
@@ -133,7 +152,12 @@ fn main() {
         .extend_from(layout.empty_grid(layout.a_corner_vertex()), [0, 0])
         .unwrap();
 
-    let h = grid.len();
-    let result = grid[h / 2][h / 2];
-    println!("{result}");
+    for u in [1, 2, 3] {
+        eprintln!("{u} at {:?}", crd_of(&grid, u));
+    }
+
+    let dro = 20;
+    let dco = 26;
+    let [i0, j0] = crd_of(&grid, 0);
+    println!("{},{}", i0 + dro, j0 + dco);
 }
