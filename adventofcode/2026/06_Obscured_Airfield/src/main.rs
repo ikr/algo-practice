@@ -133,5 +133,7 @@ fn main() {
         .extend_from(layout.empty_grid(layout.a_corner_vertex()), [0, 0])
         .unwrap();
 
-    eprintln!("{grid:?}")
+    let h = grid.len();
+    let result = grid[h / 2][h / 2];
+    println!("{result}");
 }
