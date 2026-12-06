@@ -32,5 +32,20 @@ fn main() {
         .dedup()
         .collect();
 
-    eprintln!("{distinct_vs:?} of length {}", distinct_vs.len());
+    let capacity_for_lights = distinct_vs.into_iter().max().unwrap() + 1;
+
+    let graph =
+        adjacencies
+            .into_iter()
+            .fold(vec![vec![]; capacity_for_lights], |mut agg, (u, vs)| {
+                for v in vs {
+                    agg[u].push(v);
+                    agg[v].push(u);
+                }
+
+                agg
+            });
+
+    let height = capacity_for_lights.isqrt();
+    let width = height;
 }
