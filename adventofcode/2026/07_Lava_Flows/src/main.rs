@@ -64,22 +64,22 @@ fn main() {
     let n = names.len();
     let id_of = |name: &str| names.iter().position(|a| *a == *name).unwrap();
 
-    let mut ax = DMatrix::<f64>::zeros(n, n);
-    let mut ay = DMatrix::<f64>::zeros(n, n);
+    let mut a = DMatrix::<f64>::zeros(n, n);
     let mut bx = DVector::<f64>::zeros(n);
     let mut by = DVector::<f64>::zeros(n);
+    let mut constrained: Vec<bool> = vec![false; n];
 
     for fact in facts {
         match fact {
             Fact::Loc(name, crd) => {
                 let i = id_of(&name);
                 let [x0, y0] = crd;
+                assert!(!constrained[i]);
 
-                ax[(i, i)] = 1.0;
-                ay[(i, i)] = 1.0;
-
+                a[(i, i)] = 1.0;
                 bx[i] = x0 as f64;
                 by[i] = y0 as f64;
+                constrained[i] = true;
             }
 
             Fact::Delta(name, dcrd, other) => {
@@ -87,26 +87,39 @@ fn main() {
                 let [dx, dy] = dcrd;
                 let j = id_of(&other);
 
-                ax[(i, i)] = 1.0;
-                ax[(i, j)] = -1.0;
-                bx[i] = -dx as f64;
+                a[(i, i)] = 1.0;
+                a[(i, j)] = -1.0;
+                bx[i] = dx as f64;
+                by[i] = dy as f64;
+                constrained[i] = true;
 
-                ay[(i, i)] = 1.0;
-                ay[(i, j)] = -1.0;
-                by[i] = -dy as f64;
+                if names[j] == "H" {
+                    a[(j, j)] = 1.0;
+                    a[(j, i)] = -1.0;
+                    bx[j] = -dx as f64;
+                    by[j] = -dy as f64;
+                    constrained[j] = true;
+                }
             }
 
-            Fact::Betw(name, a, b) => {
+            Fact::Betw(name, other1, other2) => {
                 let i = id_of(&name);
-                let j1 = id_of(&a);
-                let j2 = id_of(&b);
-                todo!();
+                let j1 = id_of(&other1);
+                let j2 = id_of(&other2);
+
+                a[(i, i)] = 1.0;
+                a[(i, j1)] = -0.5;
+                a[(i, j2)] = -0.5;
+                constrained[i] = true;
             }
         }
     }
 
-    let x = ax.lu().solve(&bx).expect("ax is singular");
-    let y = ay.lu().solve(&by).expect("ay is singular");
+    eprintln!("{names:?}\n{constrained:?}");
+
+    let alu = a.lu();
+    let x = alu.solve(&bx).expect("a is singular");
+    let y = alu.solve(&by).expect("a is singular");
     let i = id_of("SHOVEL");
     println!("{},{}", x[i].round() as i32, y[i].round() as i32);
 }
