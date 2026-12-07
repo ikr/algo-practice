@@ -136,8 +136,23 @@ fn main() {
     let [x0, y0] = dfs.discover(dfs.id_of("SHOVEL"));
     eprintln!("Shovel: {x0},{y0}");
 
+    let unknowns = [
+        "RWFWJK", "GQ", "MJDR", "DT", "MSDBRQ", "FRFRMR", "SCB", "GJBC", "GG", "JH", "BR", "RKKWV",
+        "JMKMF", "GHQGS", "DKGCQT", "NGMBQ", "BFFPW", "SPNVSG", "QM", "FVCV", "CK", "CQRRPN",
+        "MPMCRC", "HSC", "TQRJ", "CMQBCJ",
+    ];
+    for name in unknowns {
+        let id = dfs.id_of(name);
+        dfs.locs[id] = Some([0, 0]);
+    }
+
+    for u in 0..n {
+        dfs.discover(u);
+    }
+
     let mut locs: Vec<Crd> = dfs.locs.iter().filter_map(|mb_crd| *mb_crd).collect();
     locs.sort();
+    eprintln!("{locs:?}");
     let [x, y] = locs[locs.len() / 2];
     println!("{x},{y}");
 }
