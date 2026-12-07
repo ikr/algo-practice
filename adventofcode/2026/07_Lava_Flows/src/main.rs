@@ -86,7 +86,7 @@ fn main() {
         }
     }
 
-    let target_name = "SHOVEL";
+    let target_name = "X";
     let target_id = id_of(target_name);
     let relevant_ids = dsu
         .groups()
@@ -100,12 +100,15 @@ fn main() {
         .filter_map(|(i, name)| relevant_ids.contains(&i).then_some(name))
         .collect();
 
+    eprintln!("Num of unknowns: {}", relevant_names.len());
+
     let n = relevant_names.len();
     let id_of = |name: &str| relevant_names.iter().position(|a| *a == *name).unwrap();
 
     let mut a = DMatrix::<f64>::zeros(n, n);
     let mut bx = DVector::<f64>::zeros(n);
     let mut by = DVector::<f64>::zeros(n);
+    let mut equations = 0;
 
     for fact in facts {
         match fact {
@@ -116,6 +119,7 @@ fn main() {
                 a[(i, i)] = 1.0;
                 bx[i] = x0 as f64;
                 by[i] = y0 as f64;
+                equations += 1;
             }
 
             Fact::Delta(name, dcrd, other) if relevant_names.contains(&name) => {
@@ -127,6 +131,7 @@ fn main() {
                 a[(i, j)] = -1.0;
                 bx[i] = dx as f64;
                 by[i] = dy as f64;
+                equations += 1;
             }
 
             Fact::Betw(name, other1, other2) if relevant_names.contains(&name) => {
@@ -137,11 +142,13 @@ fn main() {
                 a[(i, i)] = 1.0;
                 a[(i, j1)] = -0.5;
                 a[(i, j2)] = -0.5;
+                equations += 1;
             }
 
             _ => {}
         }
     }
+    eprintln!("Num of equations: {}", equations);
 
     let alu = a.lu();
     let x = alu.solve(&bx).expect("a is singular");
