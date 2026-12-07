@@ -1,3 +1,4 @@
+use ac_library::Dsu;
 use nalgebra::{DMatrix, DVector};
 use std::io::{BufRead, stdin};
 
@@ -63,26 +64,61 @@ fn main() {
 
     let n = names.len();
     let id_of = |name: &str| names.iter().position(|a| *a == *name).unwrap();
+    let mut dsu = Dsu::new(n);
+
+    for fact in &facts {
+        match fact {
+            Fact::Loc(_, _) => {}
+
+            Fact::Delta(name, _, other) => {
+                let i = id_of(name);
+                let j = id_of(other);
+                dsu.merge(i, j);
+            }
+
+            Fact::Betw(name, other1, other2) => {
+                let i = id_of(name);
+                let j1 = id_of(other1);
+                let j2 = id_of(other2);
+                dsu.merge(i, j1);
+                dsu.merge(i, j2);
+            }
+        }
+    }
+
+    let target_name = "SHOVEL";
+    let target_id = id_of(target_name);
+    let relevant_ids = dsu
+        .groups()
+        .into_iter()
+        .find(|gr| gr.contains(&target_id))
+        .unwrap();
+
+    let relevant_names: Vec<String> = names
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, name)| relevant_ids.contains(&i).then_some(name))
+        .collect();
+
+    let n = relevant_names.len();
+    let id_of = |name: &str| relevant_names.iter().position(|a| *a == *name).unwrap();
 
     let mut a = DMatrix::<f64>::zeros(n, n);
     let mut bx = DVector::<f64>::zeros(n);
     let mut by = DVector::<f64>::zeros(n);
-    let mut constrained: Vec<bool> = vec![false; n];
 
     for fact in facts {
         match fact {
-            Fact::Loc(name, crd) => {
+            Fact::Loc(name, crd) if relevant_names.contains(&name) => {
                 let i = id_of(&name);
                 let [x0, y0] = crd;
-                assert!(!constrained[i]);
 
                 a[(i, i)] = 1.0;
                 bx[i] = x0 as f64;
                 by[i] = y0 as f64;
-                constrained[i] = true;
             }
 
-            Fact::Delta(name, dcrd, other) => {
+            Fact::Delta(name, dcrd, other) if relevant_names.contains(&name) => {
                 let i = id_of(&name);
                 let [dx, dy] = dcrd;
                 let j = id_of(&other);
@@ -91,18 +127,9 @@ fn main() {
                 a[(i, j)] = -1.0;
                 bx[i] = dx as f64;
                 by[i] = dy as f64;
-                constrained[i] = true;
-
-                if names[j] == "H" {
-                    a[(j, j)] = 1.0;
-                    a[(j, i)] = -1.0;
-                    bx[j] = -dx as f64;
-                    by[j] = -dy as f64;
-                    constrained[j] = true;
-                }
             }
 
-            Fact::Betw(name, other1, other2) => {
+            Fact::Betw(name, other1, other2) if relevant_names.contains(&name) => {
                 let i = id_of(&name);
                 let j1 = id_of(&other1);
                 let j2 = id_of(&other2);
@@ -110,16 +137,16 @@ fn main() {
                 a[(i, i)] = 1.0;
                 a[(i, j1)] = -0.5;
                 a[(i, j2)] = -0.5;
-                constrained[i] = true;
             }
+
+            _ => {}
         }
     }
-
-    eprintln!("{names:?}\n{constrained:?}");
 
     let alu = a.lu();
     let x = alu.solve(&bx).expect("a is singular");
     let y = alu.solve(&by).expect("a is singular");
-    let i = id_of("SHOVEL");
+
+    let i = id_of(target_name);
     println!("{},{}", x[i].round() as i32, y[i].round() as i32);
 }
