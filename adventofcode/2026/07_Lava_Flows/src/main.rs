@@ -60,7 +60,7 @@ impl Dfs {
             match self.graph[id][..] {
                 [v] => add(self.discover(v), self.deltas[id].unwrap()),
                 [v1, v2] => between(self.discover(v1), self.discover(v2)),
-                _ => unreachable!(),
+                _ => unreachable!("name:{} id:{id} edges:{:?}", self.names[id], self.graph[id]),
             }
         }
     }
@@ -133,6 +133,15 @@ fn main() {
         graph,
     };
 
-    let [x, y] = dfs.discover(dfs.id_of("SHOVEL"));
+    let [x0, y0] = dfs.discover(dfs.id_of("SHOVEL"));
+    eprintln!("Shovel: {x0},{y0}");
+
+    let unknowns = ["RWFWJK", "GQ"];
+    for name in unknowns {
+        let id = dfs.id_of(name);
+        dfs.locs[id] = Some([10, 10]);
+    }
+
+    let [x, y] = dfs.discover(dfs.id_of("X"));
     println!("{x},{y}");
 }
