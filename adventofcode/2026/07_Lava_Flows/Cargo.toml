@@ -4,5 +4,4 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-ac-library-rs = "0.2.0"
-nalgebra = "0.35.0"
+z3 = { version = "0.25.0", features = ["bundled"] }

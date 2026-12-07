@@ -1,6 +1,5 @@
-use ac_library::Dsu;
-use nalgebra::{DMatrix, DVector};
 use std::io::{BufRead, stdin};
+use z3::{SatResult, Solver, ast::Real};
 
 type Crd = [i32; 2];
 
@@ -62,98 +61,58 @@ fn main() {
         }
     }
 
-    let n = names.len();
     let id_of = |name: &str| names.iter().position(|a| *a == *name).unwrap();
-    let mut dsu = Dsu::new(n);
 
-    for fact in &facts {
-        match fact {
-            Fact::Loc(_, _) => {}
-
-            Fact::Delta(name, _, other) => {
-                let i = id_of(name);
-                let j = id_of(other);
-                dsu.merge(i, j);
-            }
-
-            Fact::Betw(name, other1, other2) => {
-                let i = id_of(name);
-                let j1 = id_of(other1);
-                let j2 = id_of(other2);
-                dsu.merge(i, j1);
-                dsu.merge(i, j2);
-            }
-        }
-    }
-
-    let target_name = "X";
-    let target_id = id_of(target_name);
-    let relevant_ids = dsu
-        .groups()
-        .into_iter()
-        .find(|gr| gr.contains(&target_id))
-        .unwrap();
-
-    let relevant_names: Vec<String> = names
-        .into_iter()
-        .enumerate()
-        .filter_map(|(i, name)| relevant_ids.contains(&i).then_some(name))
+    let vars: Vec<(Real, Real)> = names
+        .iter()
+        .map(|n| {
+            (
+                Real::new_const(format!("x_{n}")),
+                Real::new_const(format!("y_{n}")),
+            )
+        })
         .collect();
 
-    eprintln!("Num of unknowns: {}", relevant_names.len());
-
-    let n = relevant_names.len();
-    let id_of = |name: &str| relevant_names.iter().position(|a| *a == *name).unwrap();
-
-    let mut a = DMatrix::<f64>::zeros(n, n);
-    let mut bx = DVector::<f64>::zeros(n);
-    let mut by = DVector::<f64>::zeros(n);
-    let mut equations = 0;
+    let num = |v: i32| Real::from_rational(v as i64, 1);
+    let solver = Solver::new();
 
     for fact in facts {
         match fact {
-            Fact::Loc(name, crd) if relevant_names.contains(&name) => {
-                let i = id_of(&name);
-                let [x0, y0] = crd;
-
-                a[(i, i)] = 1.0;
-                bx[i] = x0 as f64;
-                by[i] = y0 as f64;
-                equations += 1;
+            Fact::Loc(name, [x0, y0]) => {
+                let (x, y) = &vars[id_of(&name)];
+                solver.assert(x.eq(num(x0)));
+                solver.assert(y.eq(num(y0)));
             }
 
-            Fact::Delta(name, dcrd, other) if relevant_names.contains(&name) => {
-                let i = id_of(&name);
-                let [dx, dy] = dcrd;
-                let j = id_of(&other);
-
-                a[(i, i)] = 1.0;
-                a[(i, j)] = -1.0;
-                bx[i] = dx as f64;
-                by[i] = dy as f64;
-                equations += 1;
+            Fact::Delta(name, [dx, dy], other) => {
+                let (x, y) = &vars[id_of(&name)];
+                let (x1, y1) = &vars[id_of(&other)];
+                solver.assert(x.eq(x1 + num(dx)));
+                solver.assert(y.eq(y1 + num(dy)));
             }
 
-            Fact::Betw(name, other1, other2) if relevant_names.contains(&name) => {
-                let i = id_of(&name);
-                let j1 = id_of(&other1);
-                let j2 = id_of(&other2);
-
-                a[(i, i)] = 1.0;
-                a[(i, j1)] = -0.5;
-                a[(i, j2)] = -0.5;
-                equations += 1;
+            Fact::Betw(name, other1, other2) => {
+                let (x, y) = &vars[id_of(&name)];
+                let (x1, y1) = &vars[id_of(&other1)];
+                let (x2, y2) = &vars[id_of(&other2)];
+                solver.assert((x * num(2)).eq(x1 + x2));
+                solver.assert((y * num(2)).eq(y1 + y2));
             }
-
-            _ => {}
         }
     }
-    eprintln!("Num of equations: {}", equations);
 
-    let alu = a.lu();
-    let x = alu.solve(&bx).expect("a is singular");
-    let y = alu.solve(&by).expect("a is singular");
+    assert_eq!(solver.check(), SatResult::Sat);
+    let model = solver.get_model().unwrap();
 
-    let i = id_of(target_name);
-    println!("{},{}", x[i].round() as i32, y[i].round() as i32);
+    let (xv, yv) = &vars[id_of("X")];
+    let xr = model.eval(xv, true).unwrap();
+    let yr = model.eval(yv, true).unwrap();
+    let (xn, xd) = xr.as_rational().unwrap(); // (numerator, denominator)
+    let (yn, yd) = yr.as_rational().unwrap();
+
+    println!(
+        "{},{}",
+        (xn as f64 / xd as f64).round() as i32,
+        (yn as f64 / yd as f64).round() as i32
+    );
 }
