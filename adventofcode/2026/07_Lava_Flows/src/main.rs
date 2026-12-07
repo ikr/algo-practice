@@ -1,15 +1,16 @@
+use nalgebra::{DMatrix, DVector};
 use std::io::{BufRead, stdin};
 
 type Crd = [i32; 2];
 
 #[derive(Clone, Debug)]
 enum Fact {
-    Loc(String, [i32; 2]),
-    Delta(String, [i32; 2], String),
+    Loc(String, Crd),
+    Delta(String, Crd, String),
     Betw(String, String, String),
 }
 
-fn decode_crd(s: &str) -> [i32; 2] {
+fn decode_crd(s: &str) -> Crd {
     s.split(',')
         .map(|a| a.parse().unwrap())
         .collect::<Vec<_>>()
@@ -26,43 +27,6 @@ fn decode_fact(s: String) -> Fact {
         ["is", "between"] => Fact::Betw(name, words[3].to_string(), words[5].to_string()),
         ["is", _] => Fact::Delta(name, decode_crd(words[2]), words[4].to_string()),
         _ => unreachable!(),
-    }
-}
-
-fn add(a: Crd, b: Crd) -> Crd {
-    let [ax, ay] = a;
-    let [bx, by] = b;
-    [ax + bx, ay + by]
-}
-
-fn between(a: Crd, b: Crd) -> Crd {
-    let [ax, ay] = a;
-    let [bx, by] = b;
-    [(ax + bx) / 2, (ay + by) / 2]
-}
-
-struct Dfs {
-    names: Vec<String>,
-    locs: Vec<Option<Crd>>,
-    graph: Vec<Vec<usize>>,
-    deltas: Vec<Option<Crd>>,
-}
-
-impl Dfs {
-    fn id_of(&self, name: &str) -> usize {
-        self.names.iter().position(|a| *a == *name).unwrap()
-    }
-
-    fn discover(&mut self, id: usize) -> Crd {
-        if let Some(crd) = self.locs[id] {
-            crd
-        } else {
-            match self.graph[id][..] {
-                [v] => add(self.discover(v), self.deltas[id].unwrap()),
-                [v1, v2] => between(self.discover(v1), self.discover(v2)),
-                _ => unreachable!("name:{} id:{id} edges:{:?}", self.names[id], self.graph[id]),
-            }
-        }
     }
 }
 
@@ -100,59 +64,49 @@ fn main() {
     let n = names.len();
     let id_of = |name: &str| names.iter().position(|a| *a == *name).unwrap();
 
-    let mut locs: Vec<Option<Crd>> = vec![None; n];
-    let mut deltas: Vec<Option<Crd>> = vec![None; n];
-    let mut graph: Vec<Vec<usize>> = vec![vec![]; n];
+    let mut ax = DMatrix::<f64>::zeros(n, n);
+    let mut ay = DMatrix::<f64>::zeros(n, n);
+    let mut bx = DVector::<f64>::zeros(n);
+    let mut by = DVector::<f64>::zeros(n);
 
     for fact in facts {
         match fact {
             Fact::Loc(name, crd) => {
-                locs[id_of(&name)] = Some(crd);
+                let i = id_of(&name);
+                let [x0, y0] = crd;
+
+                ax[(i, i)] = 1.0;
+                ay[(i, i)] = 1.0;
+
+                bx[i] = x0 as f64;
+                by[i] = y0 as f64;
             }
 
             Fact::Delta(name, dcrd, other) => {
-                let u = id_of(&name);
-                let v = id_of(&other);
-                graph[u].push(v);
-                deltas[u] = Some(dcrd);
+                let i = id_of(&name);
+                let [dx, dy] = dcrd;
+                let j = id_of(&other);
+
+                ax[(i, i)] = 1.0;
+                ax[(i, j)] = -1.0;
+                bx[i] = -dx as f64;
+
+                ay[(i, i)] = 1.0;
+                ay[(i, j)] = -1.0;
+                by[i] = -dy as f64;
             }
 
             Fact::Betw(name, a, b) => {
-                let u = id_of(&name);
-                let v1 = id_of(&a);
-                let v2 = id_of(&b);
-                graph[u].extend([v1, v2]);
+                let i = id_of(&name);
+                let j1 = id_of(&a);
+                let j2 = id_of(&b);
+                todo!();
             }
         }
     }
 
-    let mut dfs = Dfs {
-        names,
-        locs,
-        deltas,
-        graph,
-    };
-
-    let [x0, y0] = dfs.discover(dfs.id_of("SHOVEL"));
-    eprintln!("Shovel: {x0},{y0}");
-
-    let unknowns = [
-        "RWFWJK", "GQ", "MJDR", "DT", "MSDBRQ", "FRFRMR", "SCB", "GJBC", "GG", "JH", "BR", "RKKWV",
-        "JMKMF", "GHQGS", "DKGCQT", "NGMBQ", "BFFPW", "SPNVSG", "QM", "FVCV", "CK", "CQRRPN",
-        "MPMCRC", "HSC", "TQRJ", "CMQBCJ",
-    ];
-    for name in unknowns {
-        let id = dfs.id_of(name);
-        dfs.locs[id] = Some([0, 0]);
-    }
-
-    for u in 0..n {
-        dfs.discover(u);
-    }
-
-    let mut locs: Vec<Crd> = dfs.locs.iter().filter_map(|mb_crd| *mb_crd).collect();
-    locs.sort();
-    eprintln!("{locs:?}");
-    let [x, y] = locs[locs.len() / 2];
-    println!("{x},{y}");
+    let x = ax.lu().solve(&bx).expect("ax is singular");
+    let y = ay.lu().solve(&by).expect("ay is singular");
+    let i = id_of("SHOVEL");
+    println!("{},{}", x[i].round() as i32, y[i].round() as i32);
 }
