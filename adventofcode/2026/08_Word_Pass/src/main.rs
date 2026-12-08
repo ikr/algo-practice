@@ -35,6 +35,7 @@ fn main() {
     }
 
     let m = megaseed.len();
+    eprintln!("{megaseed}");
     eprintln!("warmup_steps:{warmup_steps} m:{m}",);
     let bi = (1..=m).find(|k| m + (k * k + k) / 2 >= i_pw + 1).unwrap();
     eprintln!("block-index:{bi}");
@@ -47,6 +48,7 @@ fn main() {
     let zs: String = megaseed[bi + 1..2 * (bi + 2) - 1].chars().rev().collect();
     xs.push_str(&ys);
     xs.push_str(&zs);
+    eprintln!("{xs}");
 
     let result = xs[offset_in_block..offset_in_block + l_pw].to_string();
     println!("{result}");
