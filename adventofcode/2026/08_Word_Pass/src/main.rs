@@ -6,7 +6,7 @@ fn decode_prefixed_usize(prefix: &str, s: &str) -> usize {
 
 fn kth_step(k: usize, mut s: String) -> String {
     let sub: String = s[k - 1..2 * k - 1].chars().rev().collect();
-    s.extend(sub.chars());
+    s.push_str(&sub);
     s
 }
 
