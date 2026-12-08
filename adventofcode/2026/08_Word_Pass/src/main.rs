@@ -1,4 +1,9 @@
-use std::io::{BufRead, stdin};
+use std::{
+    io::{BufRead, stdin},
+    iter::successors,
+};
+
+const INDEX_ADDITION: usize = 100_000_000_000_000;
 
 fn decode_prefixed_usize(prefix: &str, s: &str) -> usize {
     s.strip_prefix(prefix).unwrap().parse().unwrap()
@@ -20,18 +25,15 @@ fn main() {
         .unwrap();
 
     let seed = lines[0].strip_prefix("Seed: ").unwrap();
-    let i_pw = decode_prefixed_usize("Password start: ", &lines[1]) - 1;
+    let i_pw = decode_prefixed_usize("Password start: ", &lines[1]) - 1 + INDEX_ADDITION;
     let l_pw = decode_prefixed_usize("Password length: ", &lines[2]);
 
-    let mut xs = seed.to_string();
-    for i in 1..999999 {
-        xs = kth_step(i, xs);
+    let (warmup_steps, megaseed): (usize, String) =
+        successors(Some((0, seed.to_string())), |(k, xs)| {
+            (xs.len() < INDEX_ADDITION.isqrt()).then(|| (k + 1, kth_step(k + 1, xs.clone())))
+        })
+        .last()
+        .unwrap();
 
-        if xs.len() >= i_pw + l_pw {
-            break;
-        }
-    }
-
-    let result = &xs[i_pw..i_pw + l_pw];
-    eprintln!("{result}");
+    eprintln!("warmup_steps:{warmup_steps}");
 }
