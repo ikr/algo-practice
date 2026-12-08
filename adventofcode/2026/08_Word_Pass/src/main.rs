@@ -1,7 +1,4 @@
-use std::{
-    io::{BufRead, stdin},
-    iter::successors,
-};
+use std::io::{BufRead, stdin};
 
 const INDEX_ADDITION: usize = 100_000_000_000_000;
 
@@ -28,36 +25,24 @@ fn main() {
     let i_pw = decode_prefixed_usize("Password start: ", &lines[1]) - 1 + INDEX_ADDITION;
     let l_pw = decode_prefixed_usize("Password length: ", &lines[2]);
 
-    let (warmup_steps, megaseed): (usize, String) =
-        successors(Some((0, seed.to_string())), |(k, xs)| {
-            (xs.len() < 4 * INDEX_ADDITION.isqrt()).then(|| (k + 1, kth_step(k + 1, xs.clone())))
-        })
-        .last()
-        .unwrap();
+    let limit = 4 * INDEX_ADDITION.isqrt();
+    let mut warmup_steps = 0;
+    let mut megaseed = seed.to_string();
 
-    eprintln!(
-        "warmup_steps:{warmup_steps} megaseed_length:{}",
-        megaseed.len()
-    );
+    while megaseed.len() < limit {
+        warmup_steps += 1;
+        megaseed = kth_step(warmup_steps, megaseed);
+    }
 
     let m = megaseed.len();
-    let block_index = (1..=4 * m)
-        .take_while(|k| m + (k * k + k) / 2 < i_pw)
-        .last()
-        .unwrap()
-        + 1;
+    eprintln!("warmup_steps:{warmup_steps} m:{m}",);
+    let bi = (1..=m).find(|k| m + (k * k + k) / 2 >= i_pw + 1).unwrap();
+    eprintln!("block-index:{bi}");
 
-    eprintln!("block_index:{block_index}");
-
-    let offset_in_block = i_pw - m - ((block_index - 1).pow(2) + block_index - 1) / 2;
+    let offset_in_block = i_pw - m - ((bi - 1).pow(2) + bi - 1) / 2;
     eprintln!("offset_in_block:{offset_in_block}");
 
-    let ib = block_index;
-    let xs: String = megaseed[ib - 1..2 * ib - 1].chars().rev().collect();
+    let xs: String = megaseed[bi - 1..2 * bi - 1].chars().rev().collect();
     let result = xs[offset_in_block..offset_in_block + l_pw].to_string();
     println!("{result}");
-
-    // let i0 = 2 * block_index - 2 - offset_in_block - l_pw;
-    // let result: String = megaseed[i0..i0 + l_pw].chars().rev().collect();
-    // println!("{result}");
 }
