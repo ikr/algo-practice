@@ -22,7 +22,7 @@ fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
         [_, _, '#' | '-' | '7' | 'F', '#' | '|' | 'J' | '7']
         | ['|' | '7' | 'F', '-' | 'J' | '7', _, _] => Some('L'),
 
-        ['#' | '-' | 'J' | 'L', _, '#' | '7' | 'F', _]
+        ['#' | '-' | 'J' | 'L', _, '#' | '-' | '7' | 'F', _]
         | [_, '-' | 'J' | '7', _, '-' | 'F' | 'L'] => Some('-'),
 
         [_, '#' | '|' | 'L' | 'F', _, '#' | '|' | 'J' | '7']
@@ -84,9 +84,10 @@ fn main() {
         }
     }
 
-    println!("{}", grid_cost(&grid));
-    // for row in grid {
-    //     let s: String = row.into_iter().collect();
-    //     eprintln!("{s}");
-    // }
+    let result = grid_cost(&grid);
+    for row in grid {
+        let s: String = row.into_iter().collect();
+        eprintln!("{s}");
+    }
+    println!("{result}");
 }
