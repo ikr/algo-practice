@@ -1,5 +1,8 @@
 use std::io::{BufRead, stdin};
 
+const Y: bool = true;
+const N: bool = false;
+
 fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
     assert_eq!(grid[i][j], '.');
     let [height, width] = [grid.len(), grid[0].len()];
@@ -31,6 +34,31 @@ fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
     }
 }
 
+fn deduce_unknown_traces(mut grid: Vec<Vec<char>>) -> Vec<Vec<char>> {
+    let [height, width] = [grid[0].len(), grid[0].len()];
+
+    loop {
+        let mut made_progress = false;
+
+        for i in 0..height {
+            for j in 0..width {
+                if grid[i][j] == '.'
+                    && let Some(a) = deduce_trace(&grid, [i, j])
+                {
+                    grid[i][j] = a;
+                    made_progress = true;
+                }
+            }
+        }
+
+        if !made_progress {
+            break;
+        }
+    }
+
+    grid
+}
+
 fn trace_own_cost(t: char) -> usize {
     match t {
         '.' | '#' => 0,
@@ -56,6 +84,31 @@ fn grid_cost(grid: &[Vec<char>]) -> usize {
     result
 }
 
+fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
+    let [height, width] = [grid.len(), grid[0].len()];
+
+    let conn = [
+        i != 0 && matches!(grid[i - 1][j], '|' | '7' | 'F'),
+        j < width - 1 && matches!(grid[i][j + 1], '-' | 'J' | '7'),
+        i < height - 1 && matches!(grid[i + 1][j], '|' | 'J' | 'L'),
+        j != 0 && matches!(grid[i][j - 1], '-' | 'F' | 'L'),
+    ];
+
+    let wall = [
+        i == 0 || matches!(grid[i - 1][j], '#' | '-' | 'J' | 'L'),
+        j >= width - 1 || matches!(grid[i][j + 1], '#' | '|' | 'L' | 'F'),
+        i >= height - 1 || matches!(grid[i + 1][j], '#' | '-' | '7' | 'F'),
+        j == 0 || matches!(grid[i][j - 1], '#' | '|' | 'J' | '7'),
+    ];
+
+    let rules = [(
+        '|',
+        matches!(conn, [Y, N, N, N] | [N, N, Y, N] | [Y, N, Y, N]),
+    )];
+
+    todo!()
+}
+
 fn main() {
     let mut grid: Vec<Vec<char>> = stdin()
         .lock()
@@ -63,31 +116,21 @@ fn main() {
         .map(|line| line.unwrap().chars().collect())
         .collect();
 
-    let [height, width] = [grid[0].len(), grid[0].len()];
-
-    loop {
-        let mut made_progress = false;
-
-        for i in 0..height {
-            for j in 0..width {
-                if grid[i][j] == '.'
-                    && let Some(a) = deduce_trace(&grid, [i, j])
-                {
-                    grid[i][j] = a;
-                    made_progress = true;
-                }
-            }
-        }
-
-        if !made_progress {
-            break;
-        }
-    }
-
+    grid = deduce_unknown_traces(grid);
     let result = grid_cost(&grid);
     for row in grid {
         let s: String = row.into_iter().collect();
         eprintln!("{s}");
     }
     println!("{result}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_true() {
+        assert_eq!(1, 1);
+    }
 }
