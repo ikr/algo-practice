@@ -10,12 +10,23 @@ fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
     let nei_w = if j == 0 { '#' } else { grid[i][j - 1] };
 
     match [nei_n, nei_e, nei_s, nei_w] {
-        ['#', _, _, '#'] | [_, '-' | 'J' | '7', '|' | 'J' | 'L', _] => Some('F'),
-        ['#', '#', _, _] | [_, _, '|' | 'J' | 'L', '-' | 'F' | 'L'] => Some('7'),
-        [_, '#', '#', _] | ['|' | '7' | 'F', _, _, '-' | 'F' | 'L'] => Some('J'),
-        [_, _, '#', '#'] | ['|' | '7' | 'F', '-' | 'J' | '7', _, _] => Some('L'),
-        ['#', _, '#', _] | [_, '-' | 'J' | '7', _, '-' | 'F' | 'L'] => Some('-'),
-        [_, '#', _, '#'] | ['|' | '7' | 'F', _, '|' | 'J' | 'L', _] => Some('|'),
+        ['#' | '-' | 'J' | 'L', _, _, '#' | '|' | 'J' | '7']
+        | [_, '-' | 'J' | '7', '|' | 'J' | 'L', _] => Some('F'),
+
+        ['#' | '-' | 'J' | 'L', '#' | '|' | 'L' | 'F', _, _]
+        | [_, _, '|' | 'J' | 'L', '-' | 'F' | 'L'] => Some('7'),
+
+        [_, '#' | '|' | 'L' | 'F', '#' | '-' | '7' | 'F', _]
+        | ['|' | '7' | 'F', _, _, '-' | 'F' | 'L'] => Some('J'),
+
+        [_, _, '#' | '-' | '7' | 'F', '#' | '|' | 'J' | '7']
+        | ['|' | '7' | 'F', '-' | 'J' | '7', _, _] => Some('L'),
+
+        ['#' | '-' | 'J' | 'L', _, '#' | '7' | 'F', _]
+        | [_, '-' | 'J' | '7', _, '-' | 'F' | 'L'] => Some('-'),
+
+        [_, '#' | '|' | 'L' | 'F', _, '#' | '|' | 'J' | '7']
+        | ['|' | '7' | 'F', _, '|' | 'J' | 'L', _] => Some('|'),
         _ => None,
     }
 }
@@ -38,7 +49,7 @@ fn grid_cost(grid: &[Vec<char>]) -> usize {
 
     for (i, row) in grid.iter().enumerate() {
         for (j, &cell) in row.iter().enumerate() {
-            result += trace_own_cost(cell) * (i + 1000 * j);
+            result += trace_own_cost(cell) * (1 + i + 1000 * j);
         }
     }
 
@@ -73,8 +84,9 @@ fn main() {
         }
     }
 
-    for row in grid {
-        let s: String = row.into_iter().collect();
-        eprintln!("{s}");
-    }
+    println!("{}", grid_cost(&grid));
+    // for row in grid {
+    //     let s: String = row.into_iter().collect();
+    //     eprintln!("{s}");
+    // }
 }
