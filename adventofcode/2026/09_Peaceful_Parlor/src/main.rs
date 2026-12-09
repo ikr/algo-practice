@@ -101,12 +101,15 @@ fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
         j == 0 || matches!(grid[i][j - 1], '#' | '|' | 'J' | '7'),
     ];
 
-    let rules = [(
-        '|',
-        matches!(conn, [Y, N, N, N] | [N, N, Y, N] | [Y, N, Y, N]),
-    )];
+    let rules = [
+        ('|', !conn[1] && !conn[3] && !wall[0] && !wall[2]),
+        ('-', !conn[0] && !conn[2] && !wall[1] && !wall[3]),
+    ];
 
-    todo!()
+    rules
+        .into_iter()
+        .filter_map(|(t, pred)| pred.then_some(t))
+        .collect()
 }
 
 fn main() {
