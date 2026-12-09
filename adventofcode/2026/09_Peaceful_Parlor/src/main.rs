@@ -5,21 +5,24 @@ fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
     let [height, width] = [grid.len(), grid[0].len()];
 
     let nei_n = if i == 0 { '#' } else { grid[i - 1][j] };
-    let nei_e = if j >= width { '#' } else { grid[i][j + 1] };
-    let nei_s = if i >= height { '#' } else { grid[i + 1][j] };
+    let nei_e = if j >= width - 1 { '#' } else { grid[i][j + 1] };
+    let nei_s = if i >= height - 1 { '#' } else { grid[i + 1][j] };
     let nei_w = if j == 0 { '#' } else { grid[i][j - 1] };
 
     match [nei_n, nei_e, nei_s, nei_w] {
-        ['#', _, _, '#'] => Some('F'),
-        ['#', '#', _, _] => Some('7'),
-        [_, '#', '#', _] => Some('J'),
-        [_, _, '#', '#'] => Some('L'),
+        ['#', _, _, '#'] | [_, '-' | 'J' | '7', '|' | 'J' | 'L', _] => Some('F'),
+        ['#', '#', _, _] | [_, _, '|' | 'J' | 'L', '-' | 'F' | 'L'] => Some('7'),
+        [_, '#', '#', _] | ['|' | '7' | 'F', _, _, '-' | 'F' | 'L'] => Some('J'),
+        [_, _, '#', '#'] | ['|' | '7' | 'F', '-' | 'J' | '7', _, _] => Some('L'),
+        ['#', _, '#', _] | [_, '-' | 'J' | '7', _, '-' | 'F' | 'L'] => Some('-'),
+        [_, '#', _, '#'] | ['|' | '7' | 'F', _, '|' | 'J' | 'L', _] => Some('|'),
         _ => None,
     }
 }
 
-fn trace_own_cost(t: char) -> i32 {
+fn trace_own_cost(t: char) -> usize {
     match t {
+        '.' | '#' => 0,
         '|' => 2,
         '-' => 3,
         'F' => 5,
@@ -30,12 +33,48 @@ fn trace_own_cost(t: char) -> i32 {
     }
 }
 
+fn grid_cost(grid: &[Vec<char>]) -> usize {
+    let mut result = 0;
+
+    for (i, row) in grid.iter().enumerate() {
+        for (j, &cell) in row.iter().enumerate() {
+            result += trace_own_cost(cell) * (i + 1000 * j);
+        }
+    }
+
+    result
+}
+
 fn main() {
-    let grid: Vec<Vec<char>> = stdin()
+    let mut grid: Vec<Vec<char>> = stdin()
         .lock()
         .lines()
         .map(|line| line.unwrap().chars().collect())
         .collect();
 
-    eprintln!("{grid:?}");
+    let [height, width] = [grid[0].len(), grid[0].len()];
+
+    loop {
+        let mut made_progress = false;
+
+        for i in 0..height {
+            for j in 0..width {
+                if grid[i][j] == '.'
+                    && let Some(a) = deduce_trace(&grid, [i, j])
+                {
+                    grid[i][j] = a;
+                    made_progress = true;
+                }
+            }
+        }
+
+        if !made_progress {
+            break;
+        }
+    }
+
+    for row in grid {
+        let s: String = row.into_iter().collect();
+        eprintln!("{s}");
+    }
 }
