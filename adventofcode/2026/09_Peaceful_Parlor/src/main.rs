@@ -1,7 +1,6 @@
 use std::io::{BufRead, stdin};
 
-const Y: bool = true;
-const N: bool = false;
+type Grid = Vec<Vec<char>>;
 
 fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
     assert_eq!(grid[i][j], '.');
@@ -34,7 +33,7 @@ fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
     }
 }
 
-fn deduce_unknown_traces(mut grid: Vec<Vec<char>>) -> Vec<Vec<char>> {
+fn deduce_unknown_traces(mut grid: Grid) -> Grid {
     let [height, width] = [grid[0].len(), grid[0].len()];
 
     loop {
@@ -120,24 +119,82 @@ fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
         .collect()
 }
 
-fn discover(mut grid: Vec<Vec<char>>, [i, j]: [usize; 2]) -> Option<Vec<Vec<char>>> {
-    todo!()
+fn find_unknow_crd(grid: &[Vec<char>]) -> Option<[usize; 2]> {
+    for (i, row) in grid.iter().enumerate() {
+        for (j, &cell) in row.iter().enumerate() {
+            if cell == '.' {
+                return Some([i, j]);
+            }
+        }
+    }
+    None
+}
+
+fn is_grid_possible(grid: &[Vec<char>]) -> bool {
+    for (p, row) in grid.iter().enumerate() {
+        for (q, &cell) in row.iter().enumerate() {
+            if cell != '.' && cell != '#' && !possible_traces_at(grid, [p, q]).contains(&cell) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn discovery_branches_at(grid: Grid, [i, j]: [usize; 2]) -> Vec<Grid> {
+    assert_eq!(grid[i][j], '.');
+    let mut result = vec![];
+
+    for candidate in possible_traces_at(&grid, [i, j]) {
+        let mut sub = grid.clone();
+        sub[i][j] = candidate;
+        sub = deduce_unknown_traces(sub);
+
+        if is_grid_possible(&sub) {
+            result.push(sub);
+        }
+    }
+
+    result
+}
+
+fn discover(grid: Grid) -> Option<Grid> {
+    if let Some(pq) = find_unknow_crd(&grid) {
+        for sub in discovery_branches_at(grid, pq) {
+            if let Some(sub_sub) = discover(sub) {
+                return Some(sub_sub);
+            }
+        }
+
+        None
+    } else {
+        Some(grid)
+    }
+}
+
+fn print_grid(grid: &[Vec<char>]) {
+    eprintln!();
+
+    for row in grid {
+        let s: String = row.iter().copied().collect();
+        eprintln!("{s}");
+    }
 }
 
 fn main() {
-    let mut grid: Vec<Vec<char>> = stdin()
+    let mut grid: Grid = stdin()
         .lock()
         .lines()
         .map(|line| line.unwrap().chars().collect())
         .collect();
 
     grid = deduce_unknown_traces(grid);
-    let result = grid_cost(&grid);
-    for row in grid {
-        let s: String = row.into_iter().collect();
-        eprintln!("{s}");
-    }
-    println!("{result}");
+    print_grid(&grid);
+    println!("{}", grid_cost(&grid));
+
+    grid = discover(grid).unwrap();
+    print_grid(&grid);
+    println!("{}", grid_cost(&grid));
 }
 
 #[cfg(test)]
@@ -145,7 +202,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_true() {
-        assert_eq!(1, 1);
+    fn test_possible_traces_at_1() {
+        let grid = vec![vec!['F', '-', '7'], vec!['L', '-', 'J']];
+        assert_eq!(possible_traces_at(&grid, [1, 1]), vec!['-']);
     }
 }
