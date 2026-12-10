@@ -102,13 +102,21 @@ fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
     ];
 
     let rules = [
-        ('|', !conn[1] && !conn[3] && !wall[0] && !wall[2]),
-        ('-', !conn[0] && !conn[2] && !wall[1] && !wall[3]),
+        ('|', [1, 3], [0, 2]),
+        ('-', [0, 2], [1, 3]),
+        ('F', [0, 3], [1, 2]),
+        ('7', [0, 1], [2, 3]),
+        ('L', [2, 3], [0, 1]),
+        ('J', [1, 2], [0, 3]),
     ];
 
     rules
         .into_iter()
-        .filter_map(|(t, pred)| pred.then_some(t))
+        .filter_map(|(t, conn_indices, wall_indices)| {
+            let [i, j] = conn_indices;
+            let [p, q] = wall_indices;
+            (!conn[i] && !conn[j] && !wall[p] && !wall[q]).then_some(t)
+        })
         .collect()
 }
 
