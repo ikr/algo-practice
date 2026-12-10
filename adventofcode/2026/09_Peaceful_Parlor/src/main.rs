@@ -120,6 +120,10 @@ fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
         .collect()
 }
 
+fn discover(mut grid: Vec<Vec<char>>, [i, j]: [usize; 2]) -> Option<Vec<Vec<char>>> {
+    todo!()
+}
+
 fn main() {
     let mut grid: Vec<Vec<char>> = stdin()
         .lock()
