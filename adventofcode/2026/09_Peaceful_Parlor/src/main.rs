@@ -35,7 +35,7 @@ fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
 }
 
 fn deduce_unknown_traces(mut grid: Grid) -> Grid {
-    let [height, width] = [grid[0].len(), grid[0].len()];
+    let [height, width] = [grid.len(), grid[0].len()];
 
     loop {
         let mut made_progress = false;
@@ -128,13 +128,13 @@ fn adjacent_traces(trace: char, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
         'F' => vec![[i, j + 1], [i + 1, j]],
         '7' => vec![[i + 1, j], [i, j - 1]],
         'L' => vec![[i - 1, j], [i, j + 1]],
-        'J' => vec![[i - 1, j], [j - 1, i]],
+        'J' => vec![[i - 1, j], [i, j - 1]],
         _ => unreachable!(),
     }
 }
 
 fn num_cycles(grid: &[Vec<char>]) -> usize {
-    let [height, width] = [grid[0].len(), grid[0].len()];
+    let [height, width] = [grid.len(), grid[0].len()];
     let mut dsu = Dsu::new(height * width);
 
     for (i, row) in grid.iter().enumerate() {
@@ -196,8 +196,10 @@ fn discover(grid: Grid) -> Option<Grid> {
         }
 
         None
-    } else {
+    } else if num_cycles(&grid) == 1 {
         Some(grid)
+    } else {
+        None
     }
 }
 
@@ -224,8 +226,6 @@ fn main() {
     grid = discover(grid).unwrap();
     print_grid(&grid);
     println!("{}", grid_cost(&grid));
-
-    eprintln!("num-cycles:{}", num_cycles(&grid));
 }
 
 #[cfg(test)]
@@ -236,5 +236,17 @@ mod tests {
     fn test_possible_traces_at_1() {
         let grid = vec![vec!['F', '-', '7'], vec!['L', '-', 'J']];
         assert_eq!(possible_traces_at(&grid, [1, 1]), vec!['-']);
+    }
+
+    #[test]
+    fn test_num_cycles_1() {
+        let grid = vec![
+            vec!['F', '-', '-', '-', '-', '7'],
+            vec!['L', '-', '-', '-', '7', '|'],
+            vec!['F', '-', '7', '#', '|', '|'],
+            vec!['L', '-', 'J', '#', 'L', 'J'],
+        ];
+
+        assert_eq!(num_cycles(&grid), 2);
     }
 }
