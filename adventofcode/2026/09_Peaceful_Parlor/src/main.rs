@@ -1,3 +1,4 @@
+use ac_library::Dsu;
 use std::io::{BufRead, stdin};
 
 type Grid = Vec<Vec<char>>;
@@ -119,6 +120,34 @@ fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
         .collect()
 }
 
+fn adjacent_traces(trace: char, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
+    match trace {
+        '#' => vec![],
+        '|' => vec![[i - 1, j], [i + 1, j]],
+        '-' => vec![[i, j + 1], [i, j - 1]],
+        'F' => vec![[i, j + 1], [i + 1, j]],
+        '7' => vec![[i + 1, j], [i, j - 1]],
+        'L' => vec![[i - 1, j], [i, j + 1]],
+        'J' => vec![[i - 1, j], [j - 1, i]],
+        _ => unreachable!(),
+    }
+}
+
+fn num_cycles(grid: &[Vec<char>]) -> usize {
+    let [height, width] = [grid[0].len(), grid[0].len()];
+    let mut dsu = Dsu::new(height * width);
+
+    for (i, row) in grid.iter().enumerate() {
+        for (j, &cell) in row.iter().enumerate() {
+            for [p, q] in adjacent_traces(cell, [i, j]) {
+                dsu.merge(i * width + j, p * width + q);
+            }
+        }
+    }
+
+    dsu.groups().into_iter().filter(|g| g.len() > 1).count()
+}
+
 fn find_unknow_crd(grid: &[Vec<char>]) -> Option<[usize; 2]> {
     for (i, row) in grid.iter().enumerate() {
         for (j, &cell) in row.iter().enumerate() {
@@ -195,6 +224,8 @@ fn main() {
     grid = discover(grid).unwrap();
     print_grid(&grid);
     println!("{}", grid_cost(&grid));
+
+    eprintln!("num-cycles:{}", num_cycles(&grid));
 }
 
 #[cfg(test)]
