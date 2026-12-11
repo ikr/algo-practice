@@ -1,35 +1,39 @@
 use ac_library::Dsu;
 use std::io::{BufRead, stdin};
 
-type Grid = Vec<Vec<char>>;
+type Grid = Vec<Vec<u8>>;
 
-fn deduce_trace(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Option<char> {
-    assert_eq!(grid[i][j], '.');
+fn deduce_trace(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Option<u8> {
+    assert_eq!(grid[i][j], b'.');
     let [height, width] = [grid.len(), grid[0].len()];
 
-    let nei_n = if i == 0 { '#' } else { grid[i - 1][j] };
-    let nei_e = if j >= width - 1 { '#' } else { grid[i][j + 1] };
-    let nei_s = if i >= height - 1 { '#' } else { grid[i + 1][j] };
-    let nei_w = if j == 0 { '#' } else { grid[i][j - 1] };
+    let nei_n = if i == 0 { b'#' } else { grid[i - 1][j] };
+    let nei_e = if j >= width - 1 { b'#' } else { grid[i][j + 1] };
+    let nei_s = if i >= height - 1 {
+        b'#'
+    } else {
+        grid[i + 1][j]
+    };
+    let nei_w = if j == 0 { b'#' } else { grid[i][j - 1] };
 
     match [nei_n, nei_e, nei_s, nei_w] {
-        ['#' | '-' | 'J' | 'L', _, _, '#' | '|' | 'J' | '7']
-        | [_, '-' | 'J' | '7', '|' | 'J' | 'L', _] => Some('F'),
+        [b'#' | b'-' | b'J' | b'L', _, _, b'#' | b'|' | b'J' | b'7']
+        | [_, b'-' | b'J' | b'7', b'|' | b'J' | b'L', _] => Some(b'F'),
 
-        ['#' | '-' | 'J' | 'L', '#' | '|' | 'L' | 'F', _, _]
-        | [_, _, '|' | 'J' | 'L', '-' | 'F' | 'L'] => Some('7'),
+        [b'#' | b'-' | b'J' | b'L', b'#' | b'|' | b'L' | b'F', _, _]
+        | [_, _, b'|' | b'J' | b'L', b'-' | b'F' | b'L'] => Some(b'7'),
 
-        [_, '#' | '|' | 'L' | 'F', '#' | '-' | '7' | 'F', _]
-        | ['|' | '7' | 'F', _, _, '-' | 'F' | 'L'] => Some('J'),
+        [_, b'#' | b'|' | b'L' | b'F', b'#' | b'-' | b'7' | b'F', _]
+        | [b'|' | b'7' | b'F', _, _, b'-' | b'F' | b'L'] => Some(b'J'),
 
-        [_, _, '#' | '-' | '7' | 'F', '#' | '|' | 'J' | '7']
-        | ['|' | '7' | 'F', '-' | 'J' | '7', _, _] => Some('L'),
+        [_, _, b'#' | b'-' | b'7' | b'F', b'#' | b'|' | b'J' | b'7']
+        | [b'|' | b'7' | b'F', b'-' | b'J' | b'7', _, _] => Some(b'L'),
 
-        ['#' | '-' | 'J' | 'L', _, '#' | '-' | '7' | 'F', _]
-        | [_, '-' | 'J' | '7', _, '-' | 'F' | 'L'] => Some('-'),
+        [b'#' | b'-' | b'J' | b'L', _, b'#' | b'-' | b'7' | b'F', _]
+        | [_, b'-' | b'J' | b'7', _, b'-' | b'F' | b'L'] => Some(b'-'),
 
-        [_, '#' | '|' | 'L' | 'F', _, '#' | '|' | 'J' | '7']
-        | ['|' | '7' | 'F', _, '|' | 'J' | 'L', _] => Some('|'),
+        [_, b'#' | b'|' | b'L' | b'F', _, b'#' | b'|' | b'J' | b'7']
+        | [b'|' | b'7' | b'F', _, b'|' | b'J' | b'L', _] => Some(b'|'),
         _ => None,
     }
 }
@@ -42,7 +46,7 @@ fn deduce_unknown_traces(mut grid: Grid) -> Grid {
 
         for i in 0..height {
             for j in 0..width {
-                if grid[i][j] == '.'
+                if grid[i][j] == b'.'
                     && let Some(a) = deduce_trace(&grid, [i, j])
                 {
                     grid[i][j] = a;
@@ -59,20 +63,20 @@ fn deduce_unknown_traces(mut grid: Grid) -> Grid {
     grid
 }
 
-fn trace_own_cost(t: char) -> usize {
+fn trace_own_cost(t: u8) -> usize {
     match t {
-        '.' | '#' => 0,
-        '|' => 2,
-        '-' => 3,
-        'F' => 5,
-        '7' => 7,
-        'L' => 11,
-        'J' => 13,
+        b'.' | b'#' => 0,
+        b'|' => 2,
+        b'-' => 3,
+        b'F' => 5,
+        b'7' => 7,
+        b'L' => 11,
+        b'J' => 13,
         _ => unreachable!(),
     }
 }
 
-fn grid_cost(grid: &[Vec<char>]) -> usize {
+fn grid_cost(grid: &[Vec<u8>]) -> usize {
     let mut result = 0;
 
     for (i, row) in grid.iter().enumerate() {
@@ -84,30 +88,30 @@ fn grid_cost(grid: &[Vec<char>]) -> usize {
     result
 }
 
-fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
+fn possible_traces_at(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Vec<u8> {
     let [height, width] = [grid.len(), grid[0].len()];
 
     let conn = [
-        i != 0 && matches!(grid[i - 1][j], '|' | '7' | 'F'),
-        j < width - 1 && matches!(grid[i][j + 1], '-' | 'J' | '7'),
-        i < height - 1 && matches!(grid[i + 1][j], '|' | 'J' | 'L'),
-        j != 0 && matches!(grid[i][j - 1], '-' | 'F' | 'L'),
+        i != 0 && matches!(grid[i - 1][j], b'|' | b'7' | b'F'),
+        j < width - 1 && matches!(grid[i][j + 1], b'-' | b'J' | b'7'),
+        i < height - 1 && matches!(grid[i + 1][j], b'|' | b'J' | b'L'),
+        j != 0 && matches!(grid[i][j - 1], b'-' | b'F' | b'L'),
     ];
 
     let wall = [
-        i == 0 || matches!(grid[i - 1][j], '#' | '-' | 'J' | 'L'),
-        j >= width - 1 || matches!(grid[i][j + 1], '#' | '|' | 'L' | 'F'),
-        i >= height - 1 || matches!(grid[i + 1][j], '#' | '-' | '7' | 'F'),
-        j == 0 || matches!(grid[i][j - 1], '#' | '|' | 'J' | '7'),
+        i == 0 || matches!(grid[i - 1][j], b'#' | b'-' | b'J' | b'L'),
+        j >= width - 1 || matches!(grid[i][j + 1], b'#' | b'|' | b'L' | b'F'),
+        i >= height - 1 || matches!(grid[i + 1][j], b'#' | b'-' | b'7' | b'F'),
+        j == 0 || matches!(grid[i][j - 1], b'#' | b'|' | b'J' | b'7'),
     ];
 
     let rules = [
-        ('|', [1, 3], [0, 2]),
-        ('-', [0, 2], [1, 3]),
-        ('F', [0, 3], [1, 2]),
-        ('7', [0, 1], [2, 3]),
-        ('L', [2, 3], [0, 1]),
-        ('J', [1, 2], [0, 3]),
+        (b'|', [1, 3], [0, 2]),
+        (b'-', [0, 2], [1, 3]),
+        (b'F', [0, 3], [1, 2]),
+        (b'7', [0, 1], [2, 3]),
+        (b'L', [2, 3], [0, 1]),
+        (b'J', [1, 2], [0, 3]),
     ];
 
     rules
@@ -120,20 +124,20 @@ fn possible_traces_at(grid: &[Vec<char>], [i, j]: [usize; 2]) -> Vec<char> {
         .collect()
 }
 
-fn adjacent_traces(trace: char, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
+fn adjacent_traces(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
     match trace {
-        '#' => vec![],
-        '|' => vec![[i - 1, j], [i + 1, j]],
-        '-' => vec![[i, j + 1], [i, j - 1]],
-        'F' => vec![[i, j + 1], [i + 1, j]],
-        '7' => vec![[i + 1, j], [i, j - 1]],
-        'L' => vec![[i - 1, j], [i, j + 1]],
-        'J' => vec![[i - 1, j], [i, j - 1]],
+        b'#' => vec![],
+        b'|' => vec![[i - 1, j], [i + 1, j]],
+        b'-' => vec![[i, j + 1], [i, j - 1]],
+        b'F' => vec![[i, j + 1], [i + 1, j]],
+        b'7' => vec![[i + 1, j], [i, j - 1]],
+        b'L' => vec![[i - 1, j], [i, j + 1]],
+        b'J' => vec![[i - 1, j], [i, j - 1]],
         _ => unreachable!(),
     }
 }
 
-fn num_cycles(grid: &[Vec<char>]) -> usize {
+fn num_cycles(grid: &[Vec<u8>]) -> usize {
     let [height, width] = [grid.len(), grid[0].len()];
     let mut dsu = Dsu::new(height * width);
 
@@ -148,10 +152,10 @@ fn num_cycles(grid: &[Vec<char>]) -> usize {
     dsu.groups().into_iter().filter(|g| g.len() > 1).count()
 }
 
-fn find_unknow_crd(grid: &[Vec<char>]) -> Option<[usize; 2]> {
+fn find_unknow_crd(grid: &[Vec<u8>]) -> Option<[usize; 2]> {
     for (i, row) in grid.iter().enumerate() {
         for (j, &cell) in row.iter().enumerate() {
-            if cell == '.' {
+            if cell == b'.' {
                 return Some([i, j]);
             }
         }
@@ -159,10 +163,10 @@ fn find_unknow_crd(grid: &[Vec<char>]) -> Option<[usize; 2]> {
     None
 }
 
-fn is_grid_possible(grid: &[Vec<char>]) -> bool {
+fn is_grid_possible(grid: &[Vec<u8>]) -> bool {
     for (p, row) in grid.iter().enumerate() {
         for (q, &cell) in row.iter().enumerate() {
-            if cell != '.' && cell != '#' && !possible_traces_at(grid, [p, q]).contains(&cell) {
+            if cell != b'.' && cell != b'#' && !possible_traces_at(grid, [p, q]).contains(&cell) {
                 return false;
             }
         }
@@ -171,7 +175,7 @@ fn is_grid_possible(grid: &[Vec<char>]) -> bool {
 }
 
 fn discovery_branches_at(grid: Grid, [i, j]: [usize; 2]) -> Vec<Grid> {
-    assert_eq!(grid[i][j], '.');
+    assert_eq!(grid[i][j], b'.');
     let mut result = vec![];
 
     for candidate in possible_traces_at(&grid, [i, j]) {
@@ -203,11 +207,11 @@ fn discover(grid: Grid) -> Option<Grid> {
     }
 }
 
-fn print_grid(grid: &[Vec<char>]) {
+fn print_grid(grid: &[Vec<u8>]) {
     eprintln!();
 
     for row in grid {
-        let s: String = row.iter().copied().collect();
+        let s: String = row.iter().map(|&x| x as char).collect();
         eprintln!("{s}");
     }
 }
@@ -216,7 +220,7 @@ fn main() {
     let mut grid: Grid = stdin()
         .lock()
         .lines()
-        .map(|line| line.unwrap().chars().collect())
+        .map(|line| line.unwrap().bytes().collect())
         .collect();
 
     grid = deduce_unknown_traces(grid);
@@ -234,17 +238,17 @@ mod tests {
 
     #[test]
     fn test_possible_traces_at_1() {
-        let grid = vec![vec!['F', '-', '7'], vec!['L', '-', 'J']];
-        assert_eq!(possible_traces_at(&grid, [1, 1]), vec!['-']);
+        let grid = vec![vec![b'F', b'-', b'7'], vec![b'L', b'-', b'J']];
+        assert_eq!(possible_traces_at(&grid, [1, 1]), vec![b'-']);
     }
 
     #[test]
     fn test_num_cycles_1() {
         let grid = vec![
-            vec!['F', '-', '-', '-', '-', '7'],
-            vec!['L', '-', '-', '-', '7', '|'],
-            vec!['F', '-', '7', '#', '|', '|'],
-            vec!['L', '-', 'J', '#', 'L', 'J'],
+            vec![b'F', b'-', b'-', b'-', b'-', b'7'],
+            vec![b'L', b'-', b'-', b'-', b'7', b'|'],
+            vec![b'F', b'-', b'7', b'#', b'|', b'|'],
+            vec![b'L', b'-', b'J', b'#', b'L', b'J'],
         ];
 
         assert_eq!(num_cycles(&grid), 2);
