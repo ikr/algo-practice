@@ -221,6 +221,16 @@ fn main() {
     print_grid(&grid);
     println!("{}", grid_cost(&grid));
 
+    let num_unknowns: usize = grid
+        .iter()
+        .map(|row| row.iter().filter(|&&x| x == O).count())
+        .sum();
+    let [height, width] = [grid.len(), grid[0].len()];
+    eprintln!(
+        "{height}x{width} = {}, {num_unknowns} unknowns",
+        height * width
+    );
+
     grid = discover(grid).unwrap();
     print_grid(&grid);
     println!("{}", grid_cost(&grid));
