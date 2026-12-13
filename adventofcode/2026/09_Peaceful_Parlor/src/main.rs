@@ -13,7 +13,7 @@ const J: u8 = b'J';
 type Grid = Vec<Vec<u8>>;
 type Varcell = [u8; 3];
 
-fn deduce_unknown_trace(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Option<u8> {
+fn deduce_trace_at(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Option<u8> {
     assert_eq!(grid[i][j], O);
     let [height, width] = [grid.len(), grid[0].len()];
 
@@ -42,7 +42,7 @@ fn deduce_unknown_traces(mut grid: Grid) -> Grid {
         for i in 0..height {
             for j in 0..width {
                 if grid[i][j] == O
-                    && let Some(a) = deduce_unknown_trace(&grid, [i, j])
+                    && let Some(a) = deduce_trace_at(&grid, [i, j])
                 {
                     grid[i][j] = a;
                     made_progress = true;
@@ -96,7 +96,7 @@ fn unknowns(grid: &[Vec<u8>]) -> Vec<Varcell> {
         .collect()
 }
 
-fn trace_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]) -> u8 {
+fn get_trace_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]) -> u8 {
     if grid[i][j] == O {
         let needle = [i as u8, j as u8];
 
@@ -234,7 +234,7 @@ fn print_grid(grid: &[Vec<u8>], varcells: &[Varcell]) {
 
     for i in 0..grid.len() {
         let s: String = (0..grid[0].len())
-            .map(|j| trace_at(grid, varcells, [i, j]) as char)
+            .map(|j| get_trace_at(grid, varcells, [i, j]) as char)
             .collect();
 
         eprintln!("{s}");
