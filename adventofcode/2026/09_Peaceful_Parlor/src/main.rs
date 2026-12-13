@@ -11,8 +11,9 @@ const L: u8 = b'L';
 const J: u8 = b'J';
 
 type Grid = Vec<Vec<u8>>;
+type Varcell = [u8; 3];
 
-fn deduce_trace(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Option<u8> {
+fn deduce_unknown_trace(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Option<u8> {
     assert_eq!(grid[i][j], O);
     let [height, width] = [grid.len(), grid[0].len()];
 
@@ -41,7 +42,7 @@ fn deduce_unknown_traces(mut grid: Grid) -> Grid {
         for i in 0..height {
             for j in 0..width {
                 if grid[i][j] == O
-                    && let Some(a) = deduce_trace(&grid, [i, j])
+                    && let Some(a) = deduce_unknown_trace(&grid, [i, j])
                 {
                     grid[i][j] = a;
                     made_progress = true;
@@ -82,6 +83,33 @@ fn grid_cost(grid: &[Vec<u8>]) -> usize {
     result
 }
 
+fn unknowns(grid: &[Vec<u8>]) -> Vec<Varcell> {
+    grid.iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .filter(|(_, cell)| **cell == O)
+                .map(|(j, &cell)| [i as u8, j as u8, cell])
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+fn trace_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]) -> u8 {
+    if grid[i][j] == O {
+        let needle = [i as u8, j as u8];
+
+        let k = varcells
+            .binary_search_by(|&[p, q, _]| [p, q].cmp(&needle))
+            .unwrap();
+
+        varcells[k][2]
+    } else {
+        grid[i][j]
+    }
+}
+
 fn possible_traces_at(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Vec<u8> {
     let [height, width] = [grid.len(), grid[0].len()];
 
@@ -118,7 +146,7 @@ fn possible_traces_at(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Vec<u8> {
         .collect()
 }
 
-fn adjacent_traces(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
+fn adjacent_trace_crds(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
     match trace {
         W => vec![],
         I => vec![[i - 1, j], [i + 1, j]],
@@ -137,7 +165,7 @@ fn num_cycles(grid: &[Vec<u8>]) -> usize {
 
     for (i, row) in grid.iter().enumerate() {
         for (j, &cell) in row.iter().enumerate() {
-            for [p, q] in adjacent_traces(cell, [i, j]) {
+            for [p, q] in adjacent_trace_crds(cell, [i, j]) {
                 dsu.merge(i * width + j, p * width + q);
             }
         }
@@ -221,16 +249,7 @@ fn main() {
     print_grid(&grid);
     println!("{}", grid_cost(&grid));
 
-    let num_unknowns: usize = grid
-        .iter()
-        .map(|row| row.iter().filter(|&&x| x == O).count())
-        .sum();
-    let [height, width] = [grid.len(), grid[0].len()];
-    eprintln!(
-        "{height}x{width} = {}, {num_unknowns} unknowns",
-        height * width
-    );
-
+    let varcells = unknowns(&grid);
     grid = discover(grid).unwrap();
     print_grid(&grid);
     println!("{}", grid_cost(&grid));
