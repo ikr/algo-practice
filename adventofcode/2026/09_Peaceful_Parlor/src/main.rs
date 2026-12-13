@@ -229,11 +229,14 @@ fn discover(grid: Grid) -> Option<Grid> {
     }
 }
 
-fn print_grid(grid: &[Vec<u8>]) {
+fn print_grid(grid: &[Vec<u8>], varcells: &[Varcell]) {
     eprintln!();
 
-    for row in grid {
-        let s: String = row.iter().map(|&x| x as char).collect();
+    for i in 0..grid.len() {
+        let s: String = (0..grid[0].len())
+            .map(|j| trace_at(grid, varcells, [i, j]) as char)
+            .collect();
+
         eprintln!("{s}");
     }
 }
@@ -246,12 +249,11 @@ fn main() {
         .collect();
 
     grid = deduce_unknown_traces(grid);
-    print_grid(&grid);
+    print_grid(&grid, &unknowns(&grid));
     println!("{}", grid_cost(&grid));
 
-    let varcells = unknowns(&grid);
     grid = discover(grid).unwrap();
-    print_grid(&grid);
+    print_grid(&grid, &[]);
     println!("{}", grid_cost(&grid));
 }
 
