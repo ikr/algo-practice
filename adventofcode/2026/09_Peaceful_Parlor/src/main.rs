@@ -1,5 +1,8 @@
 use ac_library::Dsu;
-use std::io::{BufRead, stdin};
+use std::{
+    collections::VecDeque,
+    io::{BufRead, stdin},
+};
 
 const W: u8 = b'#';
 const O: u8 = b'.';
@@ -13,14 +16,33 @@ const J: u8 = b'J';
 type Grid = Vec<Vec<u8>>;
 type Varcell = [u8; 3];
 
-fn deduce_trace_at(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Option<u8> {
-    assert_eq!(grid[i][j], O);
+fn deduce_trace_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]) -> Option<u8> {
+    assert_eq!(get_trace_at(grid, varcells, [i, j]), O);
     let [height, width] = [grid.len(), grid[0].len()];
 
-    let nei_n = if i == 0 { W } else { grid[i - 1][j] };
-    let nei_e = if j >= width - 1 { W } else { grid[i][j + 1] };
-    let nei_s = if i >= height - 1 { W } else { grid[i + 1][j] };
-    let nei_w = if j == 0 { W } else { grid[i][j - 1] };
+    let nei_n = if i == 0 {
+        W
+    } else {
+        get_trace_at(grid, varcells, [i - 1, j])
+    };
+
+    let nei_e = if j >= width - 1 {
+        W
+    } else {
+        get_trace_at(grid, varcells, [i, j + 1])
+    };
+
+    let nei_s = if i >= height - 1 {
+        W
+    } else {
+        get_trace_at(grid, varcells, [i + 1, j])
+    };
+
+    let nei_w = if j == 0 {
+        W
+    } else {
+        get_trace_at(grid, varcells, [i, j - 1])
+    };
 
     match [nei_n, nei_e, nei_s, nei_w] {
         [W | H | J | L, _, _, W | I | J | T] | [_, H | J | T, I | J | L, _] => Some(F),
@@ -42,7 +64,7 @@ fn deduce_unknown_traces(mut grid: Grid) -> Grid {
         for i in 0..height {
             for j in 0..width {
                 if grid[i][j] == O
-                    && let Some(a) = deduce_trace_at(&grid, [i, j])
+                    && let Some(a) = deduce_trace_at(&grid, &[], [i, j])
                 {
                     grid[i][j] = a;
                     made_progress = true;
@@ -56,6 +78,31 @@ fn deduce_unknown_traces(mut grid: Grid) -> Grid {
     }
 
     grid
+}
+
+fn deduce_unknown_traces_starting_from(
+    grid: &[Vec<u8>],
+    mut varcells: Vec<Varcell>,
+    i_varcell: usize,
+) -> Vec<Varcell> {
+    assert_ne!(varcells[i_varcell][2], O);
+    assert_ne!(varcells[i_varcell][2], W);
+    let [height, width] = [grid.len(), grid[0].len()];
+    let mut q: VecDeque<[usize; 2]> = VecDeque::from([varcell_crd(varcells[i_varcell])]);
+
+    while let Some([i, j]) = q.pop_front() {
+        if i != 0
+            && get_trace_at(grid, &varcells, [i - 1, j]) == O
+            && let Some(a) = deduce_trace_at(grid, &varcells, [i - 1, j])
+        {
+            let k = get_varcell_index(&varcells, [i - 1, j]);
+            varcells[k][2] = a;
+        }
+    }
+
+    todo!();
+
+    varcells
 }
 
 fn trace_own_cost(t: u8) -> usize {
@@ -97,17 +144,24 @@ fn unknowns(grid: &[Vec<u8>]) -> Vec<Varcell> {
 }
 
 fn get_trace_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]) -> u8 {
-    if grid[i][j] == O {
-        let needle = [i as u8, j as u8];
+    let needle = [i as u8, j as u8];
 
-        let k = varcells
-            .binary_search_by(|&[p, q, _]| [p, q].cmp(&needle))
-            .unwrap();
-
-        varcells[k][2]
-    } else {
-        grid[i][j]
+    match varcells.binary_search_by(|&[p, q, _]| [p, q].cmp(&needle)) {
+        Ok(k) => varcells[k][2],
+        Err(_) => grid[i][j],
     }
+}
+
+fn get_varcell_index(varcells: &[Varcell], [i, j]: [usize; 2]) -> usize {
+    let needle = [i as u8, j as u8];
+
+    varcells
+        .binary_search_by(|&[p, q, _]| [p, q].cmp(&needle))
+        .unwrap()
+}
+
+fn varcell_crd([i, j, _]: Varcell) -> [usize; 2] {
+    [i as usize, j as usize]
 }
 
 fn possible_traces_at(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Vec<u8> {
