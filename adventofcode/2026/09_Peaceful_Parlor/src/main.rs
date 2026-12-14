@@ -91,16 +91,22 @@ fn deduce_unknown_traces_starting_from(
     let mut q: VecDeque<[usize; 2]> = VecDeque::from([varcell_crd(varcells[i_varcell])]);
 
     while let Some([i, j]) = q.pop_front() {
-        if i != 0
-            && get_trace_at(grid, &varcells, [i - 1, j]) == O
-            && let Some(a) = deduce_trace_at(grid, &varcells, [i - 1, j])
-        {
-            let k = get_varcell_index(&varcells, [i - 1, j]);
-            varcells[k][2] = a;
+        for (guard_pred, adj_crd) in [
+            (i != 0, [i - 1, j]),
+            (j < width - 1, [i, j + 1]),
+            (i < height - 1, [i + 1, j]),
+            (j != 0, [i, j - 1]),
+        ] {
+            if guard_pred
+                && get_trace_at(grid, &varcells, adj_crd) == O
+                && let Some(a) = deduce_trace_at(grid, &varcells, adj_crd)
+            {
+                let k = get_varcell_index(&varcells, adj_crd);
+                varcells[k][2] = a;
+                q.push_back(adj_crd);
+            }
         }
     }
-
-    todo!();
 
     varcells
 }
@@ -250,8 +256,11 @@ fn is_grid_possible(grid: &[Vec<u8>]) -> bool {
     true
 }
 
-fn discovery_branches_at(grid: Grid, [i, j]: [usize; 2]) -> Vec<Grid> {
-    assert_eq!(grid[i][j], O);
+fn discovery_branches_at(
+    grid: &[Vec<u8>],
+    varcells: Vec<Varcell>,
+    i_varcell: usize,
+) -> Vec<Vec<Varcell>> {
     let mut result = vec![];
 
     for candidate in possible_traces_at(&grid, [i, j]) {
@@ -267,10 +276,10 @@ fn discovery_branches_at(grid: Grid, [i, j]: [usize; 2]) -> Vec<Grid> {
     result
 }
 
-fn discover(grid: Grid) -> Option<Grid> {
-    if let Some(pq) = find_unknow_crd(&grid) {
-        for sub in discovery_branches_at(grid, pq) {
-            if let Some(sub_sub) = discover(sub) {
+fn discover(grid: &[Vec<u8>], mut varcells: Vec<Varcell>) -> Option<Vec<Varcell>> {
+    if let Some(i0) = varcells.iter().position(|vc| vc[2] == O) {
+        for sub in discovery_branches_at(grid, varcells, i0) {
+            if let Some(sub_sub) = discover(grid, sub) {
                 return Some(sub_sub);
             }
         }
