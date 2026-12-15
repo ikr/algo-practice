@@ -208,15 +208,16 @@ fn possible_traces_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]
         .collect()
 }
 
-fn adjacent_trace_crds(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
+fn one_way_adjacent_trace_crds(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
     match trace {
         W => vec![],
-        I => vec![[i - 1, j], [i + 1, j]],
-        H => vec![[i, j + 1], [i, j - 1]],
+        I => vec![[i + 1, j]],
+        H => vec![[i, j + 1]],
         F => vec![[i, j + 1], [i + 1, j]],
-        T => vec![[i + 1, j], [i, j - 1]],
-        L => vec![[i - 1, j], [i, j + 1]],
-        J => vec![[i - 1, j], [i, j - 1]],
+        T => vec![[i + 1, j]],
+        L => vec![[i, j + 1]],
+        J => vec![],
+        O => vec![],
         _ => unreachable!(),
     }
 }
@@ -229,7 +230,7 @@ fn num_cycles(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
         for j in 0..width {
             let cell = get_trace_at(grid, varcells, [i, j]);
 
-            for [p, q] in adjacent_trace_crds(cell, [i, j]) {
+            for [p, q] in one_way_adjacent_trace_crds(cell, [i, j]) {
                 dsu.merge(i * width + j, p * width + q);
             }
         }
@@ -238,13 +239,38 @@ fn num_cycles(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
     dsu.groups().into_iter().filter(|g| g.len() > 1).count()
 }
 
+fn confirm_there_is_a_cycle(grid: &[Vec<u8>], varcells: &[Varcell]) -> bool {
+    let [height, width] = [grid.len(), grid[0].len()];
+    let mut dsu = Dsu::new(height * width);
+
+    for i in 0..height {
+        for j in 0..width {
+            let u = i * width + j;
+            let cell = get_trace_at(grid, varcells, [i, j]);
+
+            for [p, q] in one_way_adjacent_trace_crds(cell, [i, j]) {
+                let v = p * width + q;
+
+                if dsu.leader(u) == dsu.leader(v) {
+                    return true;
+                }
+
+                dsu.merge(u, v);
+            }
+        }
+    }
+
+    false
+}
+
 fn is_grid_possible(grid: &[Vec<u8>], varcells: &[Varcell]) -> bool {
     let [height, width] = [grid.len(), grid[0].len()];
 
     (0..height).cartesian_product(0..width).all(|(p, q)| {
         let cell = get_trace_at(grid, varcells, [p, q]);
         cell == O || cell == W || possible_traces_at(grid, varcells, [p, q]).contains(&cell)
-    })
+    }) && (varcells.iter().all(|&[_, _, cell]| cell != O)
+        || !confirm_there_is_a_cycle(grid, varcells))
 }
 
 fn discovery_branches_at(
