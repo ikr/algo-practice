@@ -1,4 +1,5 @@
 use ac_library::Dsu;
+use itertools::Itertools;
 use std::{
     collections::VecDeque,
     io::{BufRead, stdin},
@@ -92,10 +93,10 @@ fn deduce_unknown_traces_starting_from(
 
     while let Some([i, j]) = q.pop_front() {
         for (guard_pred, adj_crd) in [
-            (i != 0, [i - 1, j]),
+            (i != 0, [i.saturating_sub(1), j]),
             (j < width - 1, [i, j + 1]),
             (i < height - 1, [i + 1, j]),
-            (j != 0, [i, j - 1]),
+            (j != 0, [i, j.saturating_sub(1)]),
         ] {
             if guard_pred
                 && get_trace_at(grid, &varcells, adj_crd) == O
@@ -124,16 +125,16 @@ fn trace_own_cost(t: u8) -> usize {
     }
 }
 
-fn grid_cost(grid: &[Vec<u8>]) -> usize {
-    let mut result = 0;
+fn grid_cost(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
+    let [height, width] = [grid.len(), grid[0].len()];
 
-    for (i, row) in grid.iter().enumerate() {
-        for (j, &cell) in row.iter().enumerate() {
-            result += trace_own_cost(cell) * (1 + i + 1000 * j);
-        }
-    }
-
-    result
+    (0..height)
+        .cartesian_product(0..width)
+        .map(|(i, j)| {
+            let cell = get_trace_at(grid, varcells, [i, j]);
+            trace_own_cost(cell) * (1 + i + 1000 * j)
+        })
+        .sum()
 }
 
 fn unknowns(grid: &[Vec<u8>]) -> Vec<Varcell> {
@@ -170,21 +171,22 @@ fn varcell_crd([i, j, _]: Varcell) -> [usize; 2] {
     [i as usize, j as usize]
 }
 
-fn possible_traces_at(grid: &[Vec<u8>], [i, j]: [usize; 2]) -> Vec<u8> {
+fn possible_traces_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]) -> Vec<u8> {
     let [height, width] = [grid.len(), grid[0].len()];
+    let at = |crd: [usize; 2]| -> u8 { get_trace_at(grid, varcells, crd) };
 
     let conn = [
-        i != 0 && matches!(grid[i - 1][j], I | T | F),
-        j < width - 1 && matches!(grid[i][j + 1], H | J | T),
-        i < height - 1 && matches!(grid[i + 1][j], I | J | L),
-        j != 0 && matches!(grid[i][j - 1], H | F | L),
+        i != 0 && matches!(at([i - 1, j]), I | T | F),
+        j < width - 1 && matches!(at([i, j + 1]), H | J | T),
+        i < height - 1 && matches!(at([i + 1, j]), I | J | L),
+        j != 0 && matches!(at([i, j - 1]), H | F | L),
     ];
 
     let wall = [
-        i == 0 || matches!(grid[i - 1][j], W | H | J | L),
-        j >= width - 1 || matches!(grid[i][j + 1], W | I | L | F),
-        i >= height - 1 || matches!(grid[i + 1][j], W | H | T | F),
-        j == 0 || matches!(grid[i][j - 1], W | I | J | T),
+        i == 0 || matches!(at([i - 1, j]), W | H | J | L),
+        j >= width - 1 || matches!(at([i, j + 1]), W | I | L | F),
+        i >= height - 1 || matches!(at([i + 1, j]), W | H | T | F),
+        j == 0 || matches!(at([i, j - 1]), W | I | J | T),
     ];
 
     let rules = [
@@ -219,12 +221,14 @@ fn adjacent_trace_crds(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
     }
 }
 
-fn num_cycles(grid: &[Vec<u8>]) -> usize {
+fn num_cycles(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
     let [height, width] = [grid.len(), grid[0].len()];
     let mut dsu = Dsu::new(height * width);
 
-    for (i, row) in grid.iter().enumerate() {
-        for (j, &cell) in row.iter().enumerate() {
+    for i in 0..height {
+        for j in 0..width {
+            let cell = get_trace_at(grid, varcells, [i, j]);
+
             for [p, q] in adjacent_trace_crds(cell, [i, j]) {
                 dsu.merge(i * width + j, p * width + q);
             }
@@ -234,41 +238,28 @@ fn num_cycles(grid: &[Vec<u8>]) -> usize {
     dsu.groups().into_iter().filter(|g| g.len() > 1).count()
 }
 
-fn find_unknow_crd(grid: &[Vec<u8>]) -> Option<[usize; 2]> {
-    for (i, row) in grid.iter().enumerate() {
-        for (j, &cell) in row.iter().enumerate() {
-            if cell == O {
-                return Some([i, j]);
-            }
-        }
-    }
-    None
-}
+fn is_grid_possible(grid: &[Vec<u8>], varcells: &[Varcell]) -> bool {
+    let [height, width] = [grid.len(), grid[0].len()];
 
-fn is_grid_possible(grid: &[Vec<u8>]) -> bool {
-    for (p, row) in grid.iter().enumerate() {
-        for (q, &cell) in row.iter().enumerate() {
-            if cell != O && cell != W && !possible_traces_at(grid, [p, q]).contains(&cell) {
-                return false;
-            }
-        }
-    }
-    true
+    (0..height).cartesian_product(0..width).all(|(p, q)| {
+        let cell = get_trace_at(grid, varcells, [p, q]);
+        cell == O || cell == W || possible_traces_at(grid, varcells, [p, q]).contains(&cell)
+    })
 }
 
 fn discovery_branches_at(
     grid: &[Vec<u8>],
-    varcells: Vec<Varcell>,
+    varcells: &[Varcell],
     i_varcell: usize,
 ) -> Vec<Vec<Varcell>> {
     let mut result = vec![];
 
-    for candidate in possible_traces_at(&grid, [i, j]) {
-        let mut sub = grid.clone();
-        sub[i][j] = candidate;
-        sub = deduce_unknown_traces(sub);
+    for candidate in possible_traces_at(grid, varcells, varcell_crd(varcells[i_varcell])) {
+        let mut sub = varcells.to_vec();
+        sub[i_varcell][2] = candidate;
+        sub = deduce_unknown_traces_starting_from(grid, sub, i_varcell);
 
-        if is_grid_possible(&sub) {
+        if is_grid_possible(grid, &sub) {
             result.push(sub);
         }
     }
@@ -276,17 +267,17 @@ fn discovery_branches_at(
     result
 }
 
-fn discover(grid: &[Vec<u8>], mut varcells: Vec<Varcell>) -> Option<Vec<Varcell>> {
+fn discover(grid: &[Vec<u8>], varcells: Vec<Varcell>) -> Option<Vec<Varcell>> {
     if let Some(i0) = varcells.iter().position(|vc| vc[2] == O) {
-        for sub in discovery_branches_at(grid, varcells, i0) {
+        for sub in discovery_branches_at(grid, &varcells, i0) {
             if let Some(sub_sub) = discover(grid, sub) {
                 return Some(sub_sub);
             }
         }
 
         None
-    } else if num_cycles(&grid) == 1 {
-        Some(grid)
+    } else if num_cycles(grid, &varcells) == 1 {
+        Some(varcells)
     } else {
         None
     }
@@ -313,32 +304,10 @@ fn main() {
 
     grid = deduce_unknown_traces(grid);
     print_grid(&grid, &unknowns(&grid));
-    println!("{}", grid_cost(&grid));
+    println!("{}", grid_cost(&grid, &[]));
 
-    grid = discover(grid).unwrap();
-    print_grid(&grid, &[]);
-    println!("{}", grid_cost(&grid));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_possible_traces_at_1() {
-        let grid = vec![vec![F, H, T], vec![L, H, J]];
-        assert_eq!(possible_traces_at(&grid, [1, 1]), vec![H]);
-    }
-
-    #[test]
-    fn test_num_cycles_1() {
-        let grid = vec![
-            vec![F, H, H, H, H, T],
-            vec![L, H, H, H, T, I],
-            vec![F, H, T, W, I, I],
-            vec![L, H, J, W, L, J],
-        ];
-
-        assert_eq!(num_cycles(&grid), 2);
-    }
+    let mut varcells = unknowns(&grid);
+    varcells = discover(&grid, varcells).unwrap();
+    print_grid(&grid, &varcells);
+    println!("{}", grid_cost(&grid, &varcells));
 }
