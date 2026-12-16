@@ -112,8 +112,8 @@ fn deduce_unknown_traces_starting_from(
     varcells
 }
 
-fn trace_own_cost(t: u8) -> usize {
-    match t {
+fn own_cost(trace: u8) -> usize {
+    match trace {
         O | W => 0,
         I => 2,
         H => 3,
@@ -132,7 +132,7 @@ fn grid_cost(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
         .cartesian_product(0..width)
         .map(|(i, j)| {
             let cell = get_trace_at(grid, varcells, [i, j]);
-            trace_own_cost(cell) * (1 + i + 1000 * j)
+            own_cost(cell) * (1 + i + 1000 * j)
         })
         .sum()
 }
@@ -208,7 +208,7 @@ fn possible_traces_at(grid: &[Vec<u8>], varcells: &[Varcell], [i, j]: [usize; 2]
         .collect()
 }
 
-fn one_way_adjacent_trace_crds(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
+fn east_and_south_adjacent_trace_crds(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]> {
     match trace {
         W => vec![],
         I => vec![[i + 1, j]],
@@ -222,7 +222,7 @@ fn one_way_adjacent_trace_crds(trace: u8, [i, j]: [usize; 2]) -> Vec<[usize; 2]>
     }
 }
 
-fn num_cycles(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
+fn num_nontrivial_connected_components(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
     let [height, width] = [grid.len(), grid[0].len()];
     let mut dsu = Dsu::new(height * width);
 
@@ -230,7 +230,7 @@ fn num_cycles(grid: &[Vec<u8>], varcells: &[Varcell]) -> usize {
         for j in 0..width {
             let cell = get_trace_at(grid, varcells, [i, j]);
 
-            for [p, q] in one_way_adjacent_trace_crds(cell, [i, j]) {
+            for [p, q] in east_and_south_adjacent_trace_crds(cell, [i, j]) {
                 dsu.merge(i * width + j, p * width + q);
             }
         }
@@ -248,7 +248,7 @@ fn confirm_there_is_a_cycle(grid: &[Vec<u8>], varcells: &[Varcell]) -> bool {
             let u = i * width + j;
             let cell = get_trace_at(grid, varcells, [i, j]);
 
-            for [p, q] in one_way_adjacent_trace_crds(cell, [i, j]) {
+            for [p, q] in east_and_south_adjacent_trace_crds(cell, [i, j]) {
                 let v = p * width + q;
 
                 if dsu.leader(u) == dsu.leader(v) {
@@ -302,7 +302,7 @@ fn discover(grid: &[Vec<u8>], varcells: Vec<Varcell>) -> Option<Vec<Varcell>> {
         }
 
         None
-    } else if num_cycles(grid, &varcells) == 1 {
+    } else if num_nontrivial_connected_components(grid, &varcells) == 1 {
         Some(varcells)
     } else {
         None
