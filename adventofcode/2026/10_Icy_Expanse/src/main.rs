@@ -1,3 +1,4 @@
+use ac_library::Dsu;
 use itertools::Itertools;
 use std::{
     collections::VecDeque,
@@ -35,26 +36,31 @@ fn adjacent(grid: &[Vec<char>], [i, j]: Crd) -> Vec<Crd> {
     .collect()
 }
 
-fn min_steps(grid: &[Vec<char>], source: Crd, targets: &[Crd]) -> usize {
+fn shelter_for_robot(grid: &[Vec<char>], shelters: &[Crd], robot: Crd) -> Crd {
     let [height, width] = [grid.len(), grid[0].len()];
-    let mut steps: Vec<Vec<usize>> = vec![vec![usize::MAX; width]; height];
-    steps[source[0]][source[1]] = 0;
-    let mut q: VecDeque<Crd> = VecDeque::from([source]);
+    let mut dsu = Dsu::new(height * width);
 
-    while let Some(u) = q.pop_front() {
-        for v in adjacent(grid, u) {
-            if steps[v[0]][v[1]] == usize::MAX {
-                if targets.contains(&v) {
-                    return steps[u[0]][u[1]] + 1;
+    for (i, row) in grid.iter().enumerate() {
+        for (j, &cell) in row.iter().enumerate() {
+            if cell != '#' {
+                for (pred, [p, q]) in [(j < width - 1, [i, j + 1]), (i < height - 1, [i + 1, j])] {
+                    if pred && grid[p][q] != '#' {
+                        dsu.merge(i * width + j, p * width + q);
+                    }
                 }
-
-                steps[v[0]][v[1]] = steps[u[0]][u[1]] + 1;
-                q.push_back(v);
             }
         }
     }
 
-    unreachable!()
+    let [i, j] = robot;
+    let result: Vec<_> = shelters
+        .iter()
+        .copied()
+        .filter(|&[p, q]| dsu.leader(p * width + q) == dsu.leader(i * width + j))
+        .collect();
+
+    assert_eq!(result.len(), 1);
+    result[0]
 }
 
 fn main() {
@@ -80,18 +86,12 @@ fn main() {
         })
         .collect();
 
-    let result: usize = grids
-        .into_iter()
-        .map(|grid| {
-            let robots = crds_of(&grid, '@');
-            let shelters = crds_of(&grid, 'S');
+    for grid in grids {
+        let robots = crds_of(&grid, '@');
+        let shelters = crds_of(&grid, 'S');
 
-            robots
-                .into_iter()
-                .map(|robot| min_steps(&grid, robot, &shelters))
-                .sum::<usize>()
-        })
-        .product();
-
-    println!("{result}");
+        for robot in robots {
+            eprintln!("{:?}", shelter_for_robot(&grid, &shelters, robot));
+        }
+    }
 }
