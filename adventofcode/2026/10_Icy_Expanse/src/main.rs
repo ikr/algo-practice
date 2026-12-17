@@ -1,13 +1,15 @@
 use ac_library::Dsu;
 use itertools::Itertools;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet, VecDeque},
     io::{BufRead, stdin},
     iter::once,
 };
 
 type Crd = [i8; 2];
 type Grp = Vec<Crd>;
+
+const ADJ_DELTAS: [Crd; 4] = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
 fn crd_add([i, j]: Crd, [p, q]: Crd) -> Crd {
     [i + p, j + q]
@@ -96,18 +98,48 @@ impl Maze {
         }
     }
 
-    fn move_grp_by_delta(&self, grp: Grp, delta: Crd) -> Grp {
-        grp.into_iter()
+    fn move_grp_by_delta(&self, grp: &[Crd], delta: Crd) -> Grp {
+        grp.iter()
             .map(|crd| {
-                assert!(self.passages.contains(&crd));
-                let crd_prime = crd_add(crd, delta);
+                assert!(self.passages.contains(crd));
+                let crd_prime = crd_add(*crd, delta);
+
                 if self.passages.contains(&crd_prime) {
                     crd_prime
                 } else {
-                    crd
+                    *crd
                 }
             })
             .collect()
+    }
+
+    fn adjacent(&self, grp: &[Crd]) -> Vec<Grp> {
+        ADJ_DELTAS
+            .iter()
+            .map(|&delta| self.move_grp_by_delta(grp, delta))
+            .collect()
+    }
+
+    fn min_steps_to_safety(&self) -> usize {
+        let mut st: HashMap<Grp, usize> = HashMap::from([(self.robots_initial.clone(), 0)]);
+        let mut q: VecDeque<Grp> = VecDeque::from([self.robots_initial.clone()]);
+
+        while let Some(u) = q.pop_front() {
+            for v in self.adjacent(&u) {
+                if !st.contains_key(&v) {
+                    let w = *st.get(&u).unwrap();
+
+                    if v == self.shelters {
+                        return w + 1;
+                    }
+
+                    st.insert(v.clone(), w + 1);
+                    q.push_back(v);
+                }
+            }
+        }
+
+        unreachable!()
     }
 }
 
@@ -135,10 +167,12 @@ fn main() {
         .collect();
 
     let mazes: Vec<Maze> = grids.into_iter().map(Maze::new).collect();
-    eprintln!("{:?}\n", mazes[0]);
 
-    eprintln!(
-        "{:?}",
-        mazes[0].move_grp_by_delta(mazes[0].robots_initial.clone(), [0, 1])
-    );
+    let result: Vec<_> = mazes
+        .into_iter()
+        .map(|maze| maze.min_steps_to_safety())
+        .collect();
+
+    eprintln!("{result:?}");
+    println!("{}", result.into_iter().product::<usize>());
 }
