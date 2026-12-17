@@ -1,7 +1,7 @@
 use ac_library::Dsu;
 use itertools::Itertools;
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{BTreeSet, HashMap, HashSet},
     io::{BufRead, stdin},
     iter::once,
 };
@@ -13,6 +13,18 @@ const ADJ_DELTAS: [Crd; 4] = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
 fn crd_add([i, j]: Crd, [p, q]: Crd) -> Crd {
     [i + p, j + q]
+}
+
+fn manhattan_distance([i, j]: Crd, [p, q]: Crd) -> u64 {
+    (i - j).abs() as u64 + (p - q).abs() as u64
+}
+
+fn chebyshev_distance(a: &[Crd], b: &[Crd]) -> u64 {
+    a.iter()
+        .zip(b)
+        .map(|(&u, &v)| manhattan_distance(u, v))
+        .max()
+        .unwrap()
 }
 
 #[derive(Debug)]
@@ -120,21 +132,19 @@ impl Maze {
             .collect()
     }
 
-    fn min_steps_to_safety(&self) -> usize {
-        let mut st: HashMap<Grp, usize> = HashMap::from([(self.robots_initial.clone(), 0)]);
-        let mut q: VecDeque<Grp> = VecDeque::from([self.robots_initial.clone()]);
+    fn min_steps_to_safety(&self) -> u64 {
+        let mut st: HashMap<Grp, u64> = HashMap::from([(self.robots_initial.clone(), 0)]);
+        let mut fr: BTreeSet<(u64, Grp)> = BTreeSet::from([(0, self.robots_initial.clone())]);
 
-        while let Some(u) = q.pop_front() {
+        while let Some((_, u)) = fr.pop_first() {
+            if u == self.shelters {
+                return *st.get(&u).unwrap();
+            }
+
             for v in self.adjacent(&u) {
-                if !st.contains_key(&v) {
-                    let w = *st.get(&u).unwrap();
-
-                    if v == self.shelters {
-                        return w + 1;
-                    }
-
-                    st.insert(v.clone(), w + 1);
-                    q.push_back(v);
+                if (st.contains_key(&v) && st[&u] + 1 < st[&v]) || !st.contains_key(&v) {
+                    st.insert(v.clone(), st[&u] + 1);
+                    fr.insert((st[&v] + chebyshev_distance(&v, &self.shelters), v));
                 }
             }
         }
@@ -174,5 +184,5 @@ fn main() {
         .collect();
 
     eprintln!("{result:?}");
-    println!("{}", result.into_iter().product::<usize>());
+    println!("{}", result.into_iter().product::<u64>());
 }
