@@ -1,66 +1,95 @@
 use ac_library::Dsu;
 use itertools::Itertools;
 use std::{
-    collections::VecDeque,
+    collections::HashSet,
     io::{BufRead, stdin},
     iter::once,
 };
 
-type Grid = Vec<Vec<char>>;
-type Crd = [usize; 2];
+type Crd = [i8; 2];
 
-fn crds_of(grid: &[Vec<char>], kind: char) -> Vec<Crd> {
-    grid.iter()
-        .enumerate()
-        .flat_map(|(i, row)| {
-            row.iter()
+#[derive(Debug)]
+struct Maze {
+    passages: HashSet<Crd>,
+    robots: Vec<Crd>,
+    shelters: Vec<Crd>,
+}
+
+impl Maze {
+    fn new(grid: Vec<Vec<char>>) -> Self {
+        let rocos_of = |kind: char| -> Vec<[usize; 2]> {
+            grid.iter()
                 .enumerate()
-                .filter_map(|(j, &cell)| (cell == kind).then_some([i, j]))
-                .collect::<Vec<_>>()
-        })
-        .collect()
-}
+                .flat_map(|(i, row)| {
+                    row.iter()
+                        .enumerate()
+                        .filter_map(|(j, &cell)| (cell == kind).then_some([i, j]))
+                        .collect::<Vec<_>>()
+                })
+                .collect()
+        };
 
-fn adjacent(grid: &[Vec<char>], [i, j]: Crd) -> Vec<Crd> {
-    assert_ne!(grid[i][j], '#');
-    let [height, width] = [grid.len(), grid[0].len()];
+        let robot_rocos = rocos_of('@');
+        let shelter_rocos = rocos_of('S');
 
-    [
-        (i != 0, [i.saturating_sub(1), j]),
-        (j < width - 1, [i, j + 1]),
-        (i < height - 1, [i + 1, j]),
-        (j != 0, [i, j.saturating_sub(1)]),
-    ]
-    .into_iter()
-    .filter_map(|(pred, [p, q])| (pred && grid[p][q] != '#').then_some([p, q]))
-    .collect()
-}
+        let shelter_for_robot = |robot_roco: [usize; 2]| -> [usize; 2] {
+            let [height, width] = [grid.len(), grid[0].len()];
+            let mut dsu = Dsu::new(height * width);
 
-fn shelter_for_robot(grid: &[Vec<char>], shelters: &[Crd], robot: Crd) -> Crd {
-    let [height, width] = [grid.len(), grid[0].len()];
-    let mut dsu = Dsu::new(height * width);
-
-    for (i, row) in grid.iter().enumerate() {
-        for (j, &cell) in row.iter().enumerate() {
-            if cell != '#' {
-                for (pred, [p, q]) in [(j < width - 1, [i, j + 1]), (i < height - 1, [i + 1, j])] {
-                    if pred && grid[p][q] != '#' {
-                        dsu.merge(i * width + j, p * width + q);
+            for (i, row) in grid.iter().enumerate() {
+                for (j, &cell) in row.iter().enumerate() {
+                    if cell != '#' {
+                        for (pred, [p, q]) in
+                            [(j < width - 1, [i, j + 1]), (i < height - 1, [i + 1, j])]
+                        {
+                            if pred && grid[p][q] != '#' {
+                                dsu.merge(i * width + j, p * width + q);
+                            }
+                        }
                     }
                 }
             }
+
+            let [i, j] = robot_roco;
+            let result: Vec<_> = shelter_rocos
+                .iter()
+                .copied()
+                .filter(|&[p, q]| dsu.leader(p * width + q) == dsu.leader(i * width + j))
+                .collect();
+
+            assert_eq!(result.len(), 1);
+            result[0]
+        };
+
+        let roco_to_crd = |[i, j]: [usize; 2]| -> Crd { [i as i8, j as i8] };
+
+        let (robots, shelters): (Vec<_>, Vec<_>) = robot_rocos
+            .into_iter()
+            .map(|robot_roco| {
+                (
+                    roco_to_crd(robot_roco),
+                    roco_to_crd(shelter_for_robot(robot_roco)),
+                )
+            })
+            .unzip();
+
+        let passages: HashSet<Crd> = grid
+            .into_iter()
+            .enumerate()
+            .flat_map(|(i, row)| {
+                row.into_iter()
+                    .enumerate()
+                    .filter_map(|(j, cell)| (cell != '#').then_some(roco_to_crd([i, j])))
+                    .collect::<HashSet<Crd>>()
+            })
+            .collect();
+
+        Self {
+            passages,
+            robots,
+            shelters,
         }
     }
-
-    let [i, j] = robot;
-    let result: Vec<_> = shelters
-        .iter()
-        .copied()
-        .filter(|&[p, q]| dsu.leader(p * width + q) == dsu.leader(i * width + j))
-        .collect();
-
-    assert_eq!(result.len(), 1);
-    result[0]
 }
 
 fn main() {
@@ -75,7 +104,7 @@ fn main() {
         .filter_map(|(i, line)| line.is_empty().then_some(i))
         .collect();
 
-    let grids: Vec<Grid> = split_indices
+    let grids: Vec<Vec<Vec<char>>> = split_indices
         .into_iter()
         .array_windows()
         .map(|[i, j]| {
@@ -86,12 +115,6 @@ fn main() {
         })
         .collect();
 
-    for grid in grids {
-        let robots = crds_of(&grid, '@');
-        let shelters = crds_of(&grid, 'S');
-
-        for robot in robots {
-            eprintln!("{:?}", shelter_for_robot(&grid, &shelters, robot));
-        }
-    }
+    let mazes: Vec<Maze> = grids.into_iter().map(Maze::new).collect();
+    eprintln!("{:?}", mazes[0]);
 }
