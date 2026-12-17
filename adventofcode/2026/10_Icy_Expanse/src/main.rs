@@ -138,11 +138,16 @@ impl Maze {
 
         while let Some((_, u)) = fr.pop_first() {
             if u == self.shelters {
+                eprint!(".");
                 return *st.get(&u).unwrap();
             }
 
             for v in self.adjacent(&u) {
                 if (st.contains_key(&v) && st[&u] + 1 < st[&v]) || !st.contains_key(&v) {
+                    if st.contains_key(&v) {
+                        fr.remove(&(st[&v] + chebyshev_distance(&v, &self.shelters), v.clone()));
+                    }
+
                     st.insert(v.clone(), st[&u] + 1);
                     fr.insert((st[&v] + chebyshev_distance(&v, &self.shelters), v));
                 }
@@ -183,6 +188,6 @@ fn main() {
         .map(|maze| maze.min_steps_to_safety())
         .collect();
 
-    eprintln!("{result:?}");
+    eprintln!("\n{result:?}");
     println!("{}", result.into_iter().product::<u64>());
 }
