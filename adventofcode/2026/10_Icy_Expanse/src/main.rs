@@ -7,11 +7,16 @@ use std::{
 };
 
 type Crd = [i8; 2];
+type Grp = Vec<Crd>;
+
+fn crd_add([i, j]: Crd, [p, q]: Crd) -> Crd {
+    [i + p, j + q]
+}
 
 #[derive(Debug)]
 struct Maze {
     passages: HashSet<Crd>,
-    robots: Vec<Crd>,
+    robots_initial: Vec<Crd>,
     shelters: Vec<Crd>,
 }
 
@@ -63,7 +68,7 @@ impl Maze {
 
         let roco_to_crd = |[i, j]: [usize; 2]| -> Crd { [i as i8, j as i8] };
 
-        let (robots, shelters): (Vec<_>, Vec<_>) = robot_rocos
+        let (robots_initial, shelters): (Vec<_>, Vec<_>) = robot_rocos
             .into_iter()
             .map(|robot_roco| {
                 (
@@ -86,9 +91,23 @@ impl Maze {
 
         Self {
             passages,
-            robots,
+            robots_initial,
             shelters,
         }
+    }
+
+    fn move_grp_by_delta(&self, grp: Grp, delta: Crd) -> Grp {
+        grp.into_iter()
+            .map(|crd| {
+                assert!(self.passages.contains(&crd));
+                let crd_prime = crd_add(crd, delta);
+                if self.passages.contains(&crd_prime) {
+                    crd_prime
+                } else {
+                    crd
+                }
+            })
+            .collect()
     }
 }
 
@@ -116,5 +135,10 @@ fn main() {
         .collect();
 
     let mazes: Vec<Maze> = grids.into_iter().map(Maze::new).collect();
-    eprintln!("{:?}", mazes[0]);
+    eprintln!("{:?}\n", mazes[0]);
+
+    eprintln!(
+        "{:?}",
+        mazes[0].move_grp_by_delta(mazes[0].robots_initial.clone(), [0, 1])
+    );
 }
