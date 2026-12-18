@@ -111,7 +111,7 @@ impl Maze {
         }
     }
 
-    fn move_grp_by_delta(&self, grp: &[Crd], delta: Crd) -> Grp {
+    fn move_robot_grp_by_delta(&self, grp: &[Crd], delta: Crd) -> Grp {
         grp.iter()
             .map(|crd| {
                 assert!(self.passages.contains(crd));
@@ -126,11 +126,15 @@ impl Maze {
             .collect()
     }
 
-    fn adjacent(&self, grp: &[Crd]) -> Vec<Grp> {
+    fn robot_adjacent(&self, grp: &[Crd]) -> Vec<Grp> {
         ADJ_DELTAS
             .iter()
-            .map(|&delta| self.move_grp_by_delta(grp, delta))
+            .map(|&delta| self.move_robot_grp_by_delta(grp, delta))
             .collect()
+    }
+
+    fn shelter_adjacent(&self, grp: &[Crd]) -> Vec<Grp> {
+        ADJ_DELTAS.iter().map(|&delta| todo!()).collect()
     }
 
     fn min_steps_to_safety_bfs(&self) -> u64 {
@@ -138,7 +142,7 @@ impl Maze {
         let mut q: VecDeque<Grp> = VecDeque::from([self.robots_initial.clone()]);
 
         while let Some(u) = q.pop_front() {
-            for v in self.adjacent(&u) {
+            for v in self.robot_adjacent(&u) {
                 if !st.contains_key(&v) {
                     let w = *st.get(&u).unwrap();
 
@@ -160,18 +164,17 @@ impl Maze {
         q: &mut VecDeque<Grp>,
         dist_self: &mut HashMap<Grp, u64>,
         dist_other: &HashMap<Grp, u64>,
-        reverse: bool,
+        inverse: bool,
     ) -> Option<u64> {
         for _ in 0..q.len() {
             if let Some(u) = q.pop_front() {
                 let d = dist_self[&u];
-                let mut adjs = self.adjacent(&u);
 
-                if reverse {
-                    adjs.reverse();
-                }
-
-                for v in adjs {
+                for v in if inverse {
+                    self.shelter_adjacent(&u)
+                } else {
+                    self.robot_adjacent(&u)
+                } {
                     if dist_self.contains_key(&v) {
                         continue;
                     }
@@ -221,7 +224,7 @@ impl Maze {
                 return *st.get(&u).unwrap();
             }
 
-            for v in self.adjacent(&u) {
+            for v in self.robot_adjacent(&u) {
                 if (st.contains_key(&v) && st[&u] + 1 < st[&v]) || !st.contains_key(&v) {
                     if st.contains_key(&v) {
                         fr.remove(&(st[&v] + chebyshev_distance(&v, &self.shelters), v.clone()));
