@@ -311,25 +311,25 @@ fn main() {
 
     let mazes: Vec<Maze> = grids.into_iter().map(Maze::new).collect();
 
-    for i in [0, 2, 3, 4] {
-        let a_start = Instant::now();
-        let a = mazes[i].min_steps_to_safety_astar();
-        eprint!("A*:{a} in {:?}", a_start.elapsed());
+    // for i in [0, 2, 3, 4] {
+    //     let a_start = Instant::now();
+    //     let a = mazes[i].min_steps_to_safety_astar();
+    //     eprint!("A*:{a} in {:?}", a_start.elapsed());
 
-        let b_start = Instant::now();
-        let b = mazes[i].min_steps_to_safety_bfs();
-        eprint!(" / BFS:{b} in {:?}", b_start.elapsed());
+    //     let b_start = Instant::now();
+    //     let b = mazes[i].min_steps_to_safety_bfs();
+    //     eprint!(" / BFS:{b} in {:?}", b_start.elapsed());
 
-        let c_start = Instant::now();
-        let c = mazes[i].min_steps_to_safety_bibfs();
-        eprintln!(" / BiBFS:{c} in {:?}", c_start.elapsed());
-    }
+    //     let c_start = Instant::now();
+    //     let c = mazes[i].min_steps_to_safety_bibfs();
+    //     eprintln!(" / BiBFS:{c} in {:?}", c_start.elapsed());
+    // }
 
-    // let result: Vec<_> = mazes
-    //     .into_iter()
-    //     .map(|maze| maze.min_steps_to_safety_astar())
-    //     .collect();
+    let result: Vec<_> = mazes
+        .into_iter()
+        .map(|maze| maze.min_steps_to_safety_bibfs())
+        .collect();
 
-    // eprintln!("\n{result:?}");
-    // println!("{}", result.into_iter().product::<u64>());
+    eprintln!("\n{result:?}");
+    println!("{}", result.into_iter().product::<u64>());
 }
