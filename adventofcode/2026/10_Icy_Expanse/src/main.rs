@@ -1,9 +1,10 @@
 use ac_library::Dsu;
 use itertools::Itertools;
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet, VecDeque},
     io::{BufRead, stdin},
     iter::once,
+    time::Instant,
 };
 
 type Crd = [i8; 2];
@@ -16,7 +17,7 @@ fn crd_add([i, j]: Crd, [p, q]: Crd) -> Crd {
 }
 
 fn manhattan_distance([i, j]: Crd, [p, q]: Crd) -> u64 {
-    (i - j).abs() as u64 + (p - q).abs() as u64
+    i.abs_diff(j) as u64 + p.abs_diff(q) as u64
 }
 
 fn chebyshev_distance(a: &[Crd], b: &[Crd]) -> u64 {
@@ -132,13 +133,91 @@ impl Maze {
             .collect()
     }
 
-    fn min_steps_to_safety(&self) -> u64 {
+    fn min_steps_to_safety_bfs(&self) -> u64 {
+        let mut st: HashMap<Grp, u64> = HashMap::from([(self.robots_initial.clone(), 0)]);
+        let mut q: VecDeque<Grp> = VecDeque::from([self.robots_initial.clone()]);
+
+        while let Some(u) = q.pop_front() {
+            for v in self.adjacent(&u) {
+                if !st.contains_key(&v) {
+                    let w = *st.get(&u).unwrap();
+
+                    if v == self.shelters {
+                        return w + 1;
+                    }
+
+                    st.insert(v.clone(), w + 1);
+                    q.push_back(v);
+                }
+            }
+        }
+
+        unreachable!()
+    }
+
+    fn expand_bibfs(
+        &self,
+        q: &mut VecDeque<Grp>,
+        dist_self: &mut HashMap<Grp, u64>,
+        dist_other: &HashMap<Grp, u64>,
+        reverse: bool,
+    ) -> Option<u64> {
+        for _ in 0..q.len() {
+            if let Some(u) = q.pop_front() {
+                let d = dist_self[&u];
+                let mut adjs = self.adjacent(&u);
+
+                if reverse {
+                    adjs.reverse();
+                }
+
+                for v in adjs {
+                    if dist_self.contains_key(&v) {
+                        continue;
+                    }
+
+                    dist_self.insert(v.clone(), d + 1);
+
+                    if let Some(w) = dist_other.get(&v) {
+                        return Some(d + 1 + w);
+                    }
+
+                    q.push_back(v);
+                }
+            }
+        }
+
+        None
+    }
+
+    fn min_steps_to_safety_bibfs(&self) -> u64 {
+        let mut r_dist: HashMap<Grp, u64> = HashMap::from([(self.robots_initial.clone(), 0)]);
+        let mut s_dist: HashMap<Grp, u64> = HashMap::from([(self.shelters.clone(), 0)]);
+
+        let mut rq: VecDeque<Grp> = VecDeque::from([self.robots_initial.clone()]);
+        let mut sq: VecDeque<Grp> = VecDeque::from([self.shelters.clone()]);
+
+        while !rq.is_empty() && !sq.is_empty() {
+            if rq.len() <= sq.len() {
+                if let Some(result) = self.expand_bibfs(&mut rq, &mut r_dist, &s_dist, false) {
+                    return result;
+                }
+            } else {
+                if let Some(result) = self.expand_bibfs(&mut sq, &mut s_dist, &r_dist, true) {
+                    return result;
+                }
+            }
+        }
+
+        unreachable!()
+    }
+
+    fn min_steps_to_safety_astar(&self) -> u64 {
         let mut st: HashMap<Grp, u64> = HashMap::from([(self.robots_initial.clone(), 0)]);
         let mut fr: BTreeSet<(u64, Grp)> = BTreeSet::from([(0, self.robots_initial.clone())]);
 
         while let Some((_, u)) = fr.pop_first() {
             if u == self.shelters {
-                eprint!(".");
                 return *st.get(&u).unwrap();
             }
 
@@ -183,11 +262,25 @@ fn main() {
 
     let mazes: Vec<Maze> = grids.into_iter().map(Maze::new).collect();
 
-    let result: Vec<_> = mazes
-        .into_iter()
-        .map(|maze| maze.min_steps_to_safety())
-        .collect();
+    for i in [0, 2, 3, 4] {
+        let a_start = Instant::now();
+        let a = mazes[i].min_steps_to_safety_astar();
+        eprint!("A*:{a} in {:?}", a_start.elapsed());
 
-    eprintln!("\n{result:?}");
-    println!("{}", result.into_iter().product::<u64>());
+        let b_start = Instant::now();
+        let b = mazes[i].min_steps_to_safety_bfs();
+        eprint!(" / BFS:{b} in {:?}", b_start.elapsed());
+
+        let c_start = Instant::now();
+        let c = mazes[i].min_steps_to_safety_bibfs();
+        eprintln!(" / BiBFS:{c} in {:?}", c_start.elapsed());
+    }
+
+    // let result: Vec<_> = mazes
+    //     .into_iter()
+    //     .map(|maze| maze.min_steps_to_safety_astar())
+    //     .collect();
+
+    // eprintln!("\n{result:?}");
+    // println!("{}", result.into_iter().product::<u64>());
 }
