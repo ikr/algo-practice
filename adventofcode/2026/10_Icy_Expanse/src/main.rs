@@ -16,6 +16,10 @@ fn crd_add([i, j]: Crd, [p, q]: Crd) -> Crd {
     [i + p, j + q]
 }
 
+fn crd_opposite_vector([i, j]: Crd) -> Crd {
+    [-i, -j]
+}
+
 fn manhattan_distance([i, j]: Crd, [p, q]: Crd) -> u64 {
     i.abs_diff(j) as u64 + p.abs_diff(q) as u64
 }
@@ -133,8 +137,50 @@ impl Maze {
             .collect()
     }
 
+    fn move_shelter_grp_by_delta(&self, grp: &[Crd], delta: Crd) -> Vec<Grp> {
+        let delta_possible_indices: Vec<usize> = grp
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &crd)| self.passages.contains(&crd_add(crd, delta)).then_some(i))
+            .collect();
+
+        let odelta = crd_opposite_vector(delta);
+
+        let delta_opposite_blocked_indices: Vec<usize> = grp
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &crd)| (!self.passages.contains(&crd_add(crd, odelta))).then_some(i))
+            .collect();
+
+        let (var_indices, simple_indices): (Vec<_>, Vec<_>) = delta_possible_indices
+            .into_iter()
+            .partition(|i| delta_opposite_blocked_indices.contains(&i));
+
+        let mut proto = grp.to_vec();
+        for i in simple_indices {
+            proto[i] = crd_add(proto[i], delta);
+        }
+
+        var_indices
+            .into_iter()
+            .powerset()
+            .map(|vss_indices| {
+                let mut result = proto.clone();
+
+                for i in vss_indices {
+                    result[i] = crd_add(result[i], delta);
+                }
+
+                result
+            })
+            .collect()
+    }
+
     fn shelter_adjacent(&self, grp: &[Crd]) -> Vec<Grp> {
-        ADJ_DELTAS.iter().map(|&delta| todo!()).collect()
+        ADJ_DELTAS
+            .iter()
+            .flat_map(|&delta| self.move_shelter_grp_by_delta(grp, delta))
+            .collect()
     }
 
     fn min_steps_to_safety_bfs(&self) -> u64 {
